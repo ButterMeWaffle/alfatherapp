@@ -70,6 +70,15 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="allfather" android:host="assistant" android:path="/new-chat" />
+                <data android:path="/conversation" />
+                <data android:path="/task" />
+                <data android:path="/feature" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="allfather" android:host="connect" />
                 <data android:scheme="conduit" android:host="connect" />
                 <data android:scheme="hermes" android:host="connect" />

@@ -90,6 +90,16 @@ Without this the app works, just without notifications.
 3. Run the relay on your Hermes host (Docker, Node 22): see [`relay/`](relay/README.md).
 4. In the app: Settings > Notifications (the relay URL defaults to `http://<dashboard host>:8787`).
 
+## Assistant and Gemini entry points
+On supported devices, App Actions can open a new chat, start a Gemini Live conversation, or prepare a task in the
+default profile. The Send task shortcut opens the same composer. Requests wait for sign-in and unlock; task text is
+an editable draft and is sent only after you confirm Send. Availability depends on the Assistant or Gemini provider,
+locale, and Play registration.
+
+The public `allfather://assistant/` links accept `new-chat`, `conversation`, or `task?text=...&recipient=Hermes`.
+Task text is limited to 8,000 characters; invalid parameters are rejected. Links cannot select a dashboard or
+authenticate the caller.
+
 ## Host skills (recommended)
 Copy the folders in [`host/skills/`](host/skills) into `~/.hermes/skills/` on your Hermes host:
 - `allfather-app`: tells your agent how the app shows its replies and what the phone shares.

@@ -150,6 +150,9 @@ class AppGraph(private val context: Context) {
     val liveCall by lazy { app.hermesandroid.voice.LiveCall(this, context) }
     /** The live call screen is showing (it can be closed while the call goes on). */
     var showCall by mutableStateOf(false)
+    /** Public assistant requests wait for login/unlock and never submit tasks without the user's Send action. */
+    var pendingAssistantRequest by mutableStateOf<app.hermesandroid.launcher.PendingAssistantRequest?>(null)
+    var pendingAssistantVoiceDashboard: String? = null
 
     /** Answers a call from Hermes: its dashboard and profile, then a Live call that starts with why it called. */
     fun answerIncoming(call: app.hermesandroid.voice.IncomingCall) {
@@ -175,15 +178,19 @@ class AppGraph(private val context: Context) {
     /** A Live call asked for from outside the app (widget, shortcut, tile): the process may have just started, so the
      *  connection and Gemini Live's status come first. */
     /** `show` = false: the call is drawn elsewhere (the assistant's window), not as the app's call screen. */
-    fun talkWhenReady(show: Boolean = true, onProblem: (String) -> Unit) {
+    fun talkWhenReady(show: Boolean = true, guard: (() -> Boolean)? = null, onProblem: (String) -> Unit) {
         if (!signedIn) return onProblem(tr(R.string.hermesapp_sign_in_first))
+        if (guard != null && !guard()) return onProblem(tr(R.string.assistant_dashboard_changed))
+        if (guard != null && liveCall.active) return onProblem(tr(R.string.assistant_voice_busy))
         if (liveCall.active) { if (show) showCall = true; return }
         scope.launch {
             if (!live.available) {
                 kotlinx.coroutines.withTimeoutOrNull(20_000) { client.connected.first { it } }
                 runCatching { live.refresh() }
             }
-            startVoice(show)?.let(onProblem)
+            if (guard != null && !guard()) onProblem(tr(R.string.assistant_dashboard_changed))
+            else if (guard != null && liveCall.active) onProblem(tr(R.string.assistant_voice_busy))
+            else startVoice(show)?.let(onProblem)
         }
     }
 
