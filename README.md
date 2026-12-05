@@ -65,6 +65,16 @@ The release APK has no push notifications: they need your own build with your ow
   then restart the dashboard. The app can update it later from Settings.
 - Android 10 (API 29) or newer. Wear OS watch optional.
 
+## Assistant and Gemini entry points
+On supported devices, App Actions can open a new chat, start a Gemini Live conversation, or prepare a task in the
+default profile. The Send task shortcut opens the same composer. Requests wait for sign-in and unlock; task text is
+an editable draft and is sent only after you confirm Send. Availability depends on the Assistant or Gemini provider,
+locale, and Play registration.
+
+The public `allfather://assistant/` links accept `new-chat`, `conversation`, or `task?text=...&recipient=Hermes`.
+Task text is limited to 8,000 characters; invalid parameters are rejected. Links cannot select a dashboard or
+authenticate the caller.
+
 ## Build
 JDK 17 or newer and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.properties`).
 Alternatively, reopen the repository in its Dev Container with VS Code or GitHub Codespaces; it provides JDK 21 and
@@ -89,16 +99,6 @@ Without this the app works, just without notifications.
 2. In Firebase: Project settings > Service accounts > Generate new private key.
 3. Run the relay on your Hermes host (Docker, Node 22): see [`relay/`](relay/README.md).
 4. In the app: Settings > Notifications (the relay URL defaults to `http://<dashboard host>:8787`).
-
-## Assistant and Gemini entry points
-On supported devices, App Actions can open a new chat, start a Gemini Live conversation, or prepare a task in the
-default profile. The Send task shortcut opens the same composer. Requests wait for sign-in and unlock; task text is
-an editable draft and is sent only after you confirm Send. Availability depends on the Assistant or Gemini provider,
-locale, and Play registration.
-
-The public `allfather://assistant/` links accept `new-chat`, `conversation`, or `task?text=...&recipient=Hermes`.
-Task text is limited to 8,000 characters; invalid parameters are rejected. Links cannot select a dashboard or
-authenticate the caller.
 
 ## Host skills (recommended)
 Copy the folders in [`host/skills/`](host/skills) into `~/.hermes/skills/` on your Hermes host:
