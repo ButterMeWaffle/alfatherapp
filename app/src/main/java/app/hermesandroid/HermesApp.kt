@@ -234,8 +234,9 @@ class AppGraph(private val context: Context) {
         if (signedIn) client.start()
     }
 
-    fun listen(listener: (HermesEvent) -> Unit) {
+    fun listen(listener: (HermesEvent) -> Unit): () -> Unit {
         listeners += listener
+        return { listeners.remove(listener) }
     }
 
     suspend fun signIn(url: String, username: String, password: String) {

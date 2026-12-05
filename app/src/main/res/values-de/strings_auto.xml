@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="car_title">Hermes</string>
+    <string name="car_send">Nachricht senden</string>
+    <string name="car_new_chat">Neues Gespräch</string>
+    <string name="car_dialog">Dialog starten</string>
+    <string name="car_end_dialog">Dialog beenden</string>
+    <string name="car_dialog_active">Dialog aktiv</string>
+    <string name="car_dialog_busy">Auf dem Telefon oder der Uhr läuft bereits ein Sprachgespräch.</string>
+    <string name="car_background">Aktive Hintergrundaktionen</string>
+    <string name="car_no_actions">Keine aktiven Hintergrundaktionen</string>
+    <string name="car_no_chats">Noch keine Gespräche. Sende Hermes eine Nachricht.</string>
+    <string name="car_loading">Gespräche werden geladen</string>
+    <string name="car_no_reply">Noch keine Antwort von Hermes</string>
+    <string name="car_working">Hermes arbeitet</string>
+    <string name="car_full_reply">Antwort anzeigen</string>
+    <string name="car_full_reply_hint">Im Stand verfügbar. Für lange Antworten ist möglicherweise das Telefon erforderlich.</string>
+    <string name="car_reply_truncated">Diese Antwort ist zu lang für das Auto. Öffne die vollständige Antwort auf dem Telefon.</string>
+    <string name="car_message_hint">Nachricht an Hermes</string>
+    <string name="car_confirm_send">Diese Nachricht an Hermes senden?</string>
+    <string name="car_sending">Nachricht wird gesendet</string>
+    <string name="car_retry">Aktualisieren</string>
+    <string name="car_phone_required">Melde dich auf dem Telefon an und entsperre AllFather.</string>
+    <string name="car_load_failed">Gespräch konnte nicht geladen werden: %1$s</string>
+    <string name="car_send_failed">Zustellung nicht bestätigt: %1$s. Prüfe den Chat auf dem Telefon, bevor du erneut sendest.</string>
+    <string name="car_audio_focus">Audio ist nicht verfügbar. Versuche es erneut, wenn die andere Audiowiedergabe beendet ist.</string>
+    <string name="car_mic_closed">Das Fahrzeugmikrofon wurde geschlossen.</string>
+    <string name="car_audio_failed">Dialog-Audio wurde beendet: %1$s</string>
+    <string name="car_audio_too_large">Die Audiodaten sind zu groß oder der Wiedergabepuffer ist voll. Starte den Dialog erneut.</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="car_title">Hermes</string>
+    <string name="car_send">Enviar mensaje</string>
+    <string name="car_new_chat">Nueva conversación</string>
+    <string name="car_dialog">Iniciar diálogo</string>
+    <string name="car_end_dialog">Terminar diálogo</string>
+    <string name="car_dialog_active">Diálogo activo</string>
+    <string name="car_dialog_busy">Ya hay una conversación de voz activa en el teléfono o reloj.</string>
+    <string name="car_background">Acciones activas en segundo plano</string>
+    <string name="car_no_actions">No hay acciones activas en segundo plano</string>
+    <string name="car_no_chats">Aún no hay conversaciones. Envía un mensaje a Hermes.</string>
+    <string name="car_loading">Cargando conversaciones</string>
+    <string name="car_no_reply">Aún no hay respuesta de Hermes</string>
+    <string name="car_working">Hermes está trabajando</string>
+    <string name="car_full_reply">Mostrar respuesta</string>
+    <string name="car_full_reply_hint">Disponible con el coche estacionado. Las respuestas largas pueden requerir el teléfono.</string>
+    <string name="car_reply_truncated">Esta respuesta es demasiado larga para el coche. Abre la respuesta completa en el teléfono.</string>
+    <string name="car_message_hint">Mensaje para Hermes</string>
+    <string name="car_confirm_send">¿Enviar este mensaje a Hermes?</string>
+    <string name="car_sending">Enviando mensaje</string>
+    <string name="car_retry">Actualizar</string>
+    <string name="car_phone_required">Inicia sesión y desbloquea AllFather en tu teléfono.</string>
+    <string name="car_load_failed">No se pudo cargar la conversación: %1$s</string>
+    <string name="car_send_failed">No se pudo confirmar la entrega: %1$s. Revisa el chat del teléfono antes de volver a enviar.</string>
+    <string name="car_audio_focus">El audio no está disponible. Inténtalo cuando termine el otro audio.</string>
+    <string name="car_mic_closed">Se cerró el micrófono del coche.</string>
+    <string name="car_audio_failed">Se detuvo el audio del diálogo: %1$s</string>
+    <string name="car_audio_too_large">Los datos de audio son demasiado grandes o el búfer de reproducción está lleno. Reinicia el diálogo.</string>
+</resources>
