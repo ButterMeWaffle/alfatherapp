@@ -41,6 +41,7 @@
 | **Notifications** | FCM, end-to-end encrypted: replies, approvals, calls and live progress. Needs your own build with a Firebase project: the release APK has no push ([how](#push-notifications-optional)). |
 | **Sharing** | Opt-in and end-to-end encrypted: calendar, phone state, location, Health Connect. |
 | **Wear OS** | Ask by voice and hear the answer; tile and complication. |
+| **Android Auto** | Browse chats, send messages, read replies and start a Gemini Live voice dialogue. |
 | **Everywhere** | Share target, launcher shortcuts, home-screen widget, Quick Settings tile. English and Spanish UI. |
 
 ## Install
@@ -87,6 +88,18 @@ Without this the app works, just without notifications.
 2. In Firebase: Project settings > Service accounts > Generate new private key.
 3. Run the relay on your Hermes host (Docker, Node 22): see [`relay/`](relay/README.md).
 4. In the app: Settings > Notifications (the relay URL defaults to `http://<dashboard host>:8787`).
+
+## Android Auto
+Open AllFather in Android Auto to browse recent conversations, send messages with confirmation, view assistant
+answers and active background actions, or start a Gemini Live dialogue using the car microphone and audio. Full
+answers use a parked-only template. Answers over 32,768 UTF-16 code units are shown as an excerpt with a prompt to
+open the full answer on the phone; the stored chat is unchanged. The phone must be signed in and unlocked; voice
+dialogue needs microphone permission and the existing Gemini Live setup. Existing phone and watch calls are not taken over.
+
+The templated UI requires Car App API 7 or newer. Google currently permits templated messaging apps only in
+internal or closed Play testing tracks. Car notifications and Assistant entry-point forwarding are not included.
+Test audio focus and routing with an Android Auto head unit or the
+[Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu).
 
 ## Host skills (recommended)
 Copy the folders in [`host/skills/`](host/skills) into `~/.hermes/skills/` on your Hermes host:

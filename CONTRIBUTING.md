@@ -25,6 +25,8 @@
 ## Code map
 - `HermesApp.kt`: `AppGraph`, process-wide state. `net/`: `HermesClient` (cookie REST + JSON-RPC WebSocket,
   profile scoping, OAuth bearer, Cloudflare/custom headers) and `Store` (multi-dashboard, Keystore-encrypted).
+- `auto/`: Android Auto messaging templates and car audio. The exported car service validates host signatures and
+  shares the existing app graph and client; do not replace the validator with an allow-all validator.
 - `chat/`, `sessions/`, `tasks/`, `bots/`, `settings/`, `login/`: one `*State` + `*Screen` per feature.
 - `share/` (per-channel X25519 crypto and REST for phone/location/health), `phone/`, `location/`, `health/`,
   `alerts/` (notices worked out on the phone), `push/` (FCM, E2E), `voice/` (dictation, read aloud, Gemini Live,

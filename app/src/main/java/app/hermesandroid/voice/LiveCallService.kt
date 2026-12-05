@@ -26,15 +26,23 @@ class LiveCallService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, tr(R.string.livecallservice_channel), NotificationManager.IMPORTANCE_LOW))
         val watch = intent?.getBooleanExtra(EXTRA_WATCH, false) == true
+        val car = intent?.getBooleanExtra(EXTRA_CAR, false) == true
         val name = app.hermesandroid.ui.shell.defaultProfileTitle
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         val hangUp = PendingIntent.getService(this, 1, Intent(this, LiveCallService::class.java).setAction(ACTION_HANG_UP), PendingIntent.FLAG_IMMUTABLE)
         val n = newNotification(this, CHANNEL).setContentTitle(tr(R.string.livecallservice_talking_to, name)).setContentText(if (watch) tr(R.string.livecallservice_from_watch) else "Gemini Live")
-            .setOngoing(true).setContentIntent(open).setCategory(NotificationCompat.CATEGORY_CALL)
+            .setOngoing(true).setContentIntent(open).setCategory(if (car) NotificationCompat.CATEGORY_SERVICE else NotificationCompat.CATEGORY_CALL)
             .addAction(0, tr(R.string.livecallservice_hang_up), hangUp).build()
         val type = if (watch) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         // Refused (e.g. no while-in-use access): the call goes on without the service rather than crashing the app.
-        runCatching { ServiceCompat.startForeground(this, 1001, n, type) }.onFailure { android.util.Log.w("LiveCall", "foreground: ${it.message}"); stopSelf() }
+        runCatching { ServiceCompat.startForeground(this, 1001, n, type) }.onFailure {
+            android.util.Log.w("LiveCall", "foreground: ${it.message}")
+            if (car) {
+                applicationContext.graph.liveCall.error = tr(R.string.livecall_start_failed, it.message.orEmpty())
+                applicationContext.graph.liveCall.hangUp()
+            }
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
@@ -42,7 +50,10 @@ class LiveCallService : Service() {
         private const val CHANNEL = "live_call"
         private const val ACTION_HANG_UP = "hang_up"
         private const val EXTRA_WATCH = "watch"
-        fun start(context: Context, watch: Boolean = false) { context.startForegroundService(Intent(context, LiveCallService::class.java).putExtra(EXTRA_WATCH, watch)) }
+        private const val EXTRA_CAR = "car"
+        fun start(context: Context, watch: Boolean = false, car: Boolean = false) {
+            context.startForegroundService(Intent(context, LiveCallService::class.java).putExtra(EXTRA_WATCH, watch).putExtra(EXTRA_CAR, car))
+        }
         fun stop(context: Context) { context.stopService(Intent(context, LiveCallService::class.java)) }
     }
 }
