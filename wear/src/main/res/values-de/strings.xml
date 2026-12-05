@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_phone_not_connected">Das Telefon ist nicht verbunden.</string>
+    <string name="live_call_failed">Anruf fehlgeschlagen.</string>
+    <string name="mainactivity_phone_not_connected">Das Telefon ist nicht verbunden.</string>
+    <string name="mainactivity_ask_prompt">%1$s fragen</string>
+    <string name="mainactivity_question">Frage</string>
+    <string name="mainactivity_no_mic">Zum Anrufen ist die Mikrofonberechtigung erforderlich.</string>
+    <string name="mainactivity_ask">Fragen</string>
+    <string name="mainactivity_talk_live">Live sprechen</string>
+    <string name="mainactivity_heard">„%1$s“</string>
+    <string name="mainactivity_next">Als Nächstes: %1$s</string>
+    <string name="mainactivity_read_aloud">Vorlesen</string>
+    <string name="mainactivity_answers_channel">Antworten</string>
+    <string name="mainactivity_connecting">Verbindung wird hergestellt…</string>
+    <string name="mainactivity_speaking">Spricht…</string>
+    <string name="mainactivity_listening">Hört zu</string>
+    <string name="mainactivity_unmute">Stummschaltung aufheben</string>
+    <string name="mainactivity_mute">Stummschalten</string>
+    <string name="mainactivity_hang_up">Auflegen</string>
+    <string name="surfaces_working">Wird bearbeitet…</string>
+    <string name="surfaces_no_events">Keine anstehenden Termine</string>
+    <string name="surfaces_ask">Fragen</string>
+    <string name="surfaces_preview_event">Zahnarzt · 15:00</string>
+    <string name="surfaces_name_working">%1$s arbeitet</string>
+</resources>
