@@ -84,6 +84,38 @@ class AssistantIntentsTest {
         assertNull(graph.chat.pendingSend)
     }
 
+    @Test fun externalVoiceRequestWaitsForExplicitConfirmation() {
+        val graph = RuntimeEnvironment.getApplication().graph
+        graph.scope.cancel()
+        graph.pendingAssistantRequest = null
+        graph.pendingAssistantVoiceDashboard = null
+        graph.pendingAssistantVoiceConfirmation = null
+        requestAssistantVoiceConfirmation(graph, "dashboard-1")
+
+        assertEquals("dashboard-1", graph.pendingAssistantVoiceConfirmation)
+        assertNull(graph.pendingAssistantVoiceDashboard)
+
+        acceptAssistantIntent(graph, parse("allfather://assistant/conversation"))
+        assertNull(graph.pendingAssistantRequest)
+        assertEquals("dashboard-1", graph.pendingAssistantVoiceConfirmation)
+
+        assertEquals("dashboard-1", confirmAssistantVoiceRequest(graph))
+        assertNull(graph.pendingAssistantVoiceConfirmation)
+        graph.pendingAssistantVoiceDashboard = null
+    }
+
+    @Test fun dismissingVoiceConfirmationDoesNotQueueVoice() {
+        val graph = RuntimeEnvironment.getApplication().graph
+        graph.scope.cancel()
+        graph.pendingAssistantVoiceDashboard = null
+        graph.pendingAssistantVoiceConfirmation = null
+        requestAssistantVoiceConfirmation(graph, "dashboard-1")
+        graph.pendingAssistantVoiceConfirmation = null
+
+        assertNull(confirmAssistantVoiceRequest(graph))
+        assertNull(graph.pendingAssistantVoiceDashboard)
+    }
+
     @Test fun assistantPromptNeedsSendAndNeverRunsAsLocalSlashCommand() {
         val graph = RuntimeEnvironment.getApplication().graph
         graph.scope.cancel()

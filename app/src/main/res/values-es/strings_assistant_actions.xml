@@ -8,6 +8,10 @@
     <string name="assistant_dashboard_changed">Esta solicitud del asistente ya no es válida. Vuelve a solicitarla.</string>
     <string name="assistant_review_task">Revisa la tarea y pulsa Enviar para enviarla a Hermes.</string>
     <string name="assistant_voice_busy">Ya hay una conversación de voz activa en el teléfono o reloj.</string>
+    <string name="assistant_confirm_voice_title">¿Iniciar conversación de voz en vivo?</string>
+    <string name="assistant_confirm_voice_message">Una app externa abrió AllFather y solicitó una sesión de voz. El micrófono empezará solo después de que confirmes.</string>
+    <string name="assistant_confirm_voice_action">Iniciar voz</string>
+    <string name="assistant_confirm_voice_cancel">Cancelar</string>
     <string-array name="assistant_new_chat_synonyms">
         <item>Nuevo chat</item><item>Nuevo chat de texto</item>
     </string-array>

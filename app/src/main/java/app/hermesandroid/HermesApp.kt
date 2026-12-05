@@ -153,6 +153,7 @@ class AppGraph(private val context: Context) {
     /** Public assistant requests wait for login/unlock and never submit tasks without the user's Send action. */
     var pendingAssistantRequest by mutableStateOf<app.hermesandroid.launcher.PendingAssistantRequest?>(null)
     var pendingAssistantVoiceDashboard: String? = null
+    var pendingAssistantVoiceConfirmation by mutableStateOf<String?>(null)
 
     /** Answers a call from Hermes: its dashboard and profile, then a Live call that starts with why it called. */
     fun answerIncoming(call: app.hermesandroid.voice.IncomingCall) {

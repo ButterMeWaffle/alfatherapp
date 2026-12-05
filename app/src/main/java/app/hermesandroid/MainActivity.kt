@@ -47,9 +47,12 @@ import app.hermesandroid.sessions.ProjectsScreen
 import app.hermesandroid.sessions.Sidebar
 import app.hermesandroid.ui.theme.frosted
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +78,8 @@ import app.hermesandroid.launcher.AssistantRequest
 import app.hermesandroid.launcher.AssistantIntentResult
 import app.hermesandroid.launcher.parseAssistantIntent
 import app.hermesandroid.launcher.acceptAssistantIntent
+import app.hermesandroid.launcher.confirmAssistantVoiceRequest
+import app.hermesandroid.launcher.requestAssistantVoiceConfirmation
 
 // FragmentActivity: BiometricPrompt needs one.
 class MainActivity : FragmentActivity() {
@@ -105,8 +110,7 @@ class MainActivity : FragmentActivity() {
                     when (val request = pending.request) {
                         AssistantRequest.NewChat -> { graph.showCall = false; graph.chat.openNew() }
                         AssistantRequest.Conversation -> {
-                            graph.pendingAssistantVoiceDashboard = graph.activeDashboard
-                            talk()
+                            requestAssistantVoiceConfirmation(graph, graph.activeDashboard)
                         }
                         is AssistantRequest.Task -> {
                             graph.showCall = false
@@ -118,6 +122,24 @@ class MainActivity : FragmentActivity() {
                     }
                 }
                 if (graph.locked && graph.store.biometricLock) LockScreen(::authenticate) else Root(graph)
+                graph.pendingAssistantVoiceConfirmation?.let {
+                    AlertDialog(
+                        onDismissRequest = { graph.pendingAssistantVoiceConfirmation = null },
+                        title = { Text(stringResource(R.string.assistant_confirm_voice_title)) },
+                        text = { Text(stringResource(R.string.assistant_confirm_voice_message)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                graph.pendingAssistantVoiceDashboard = confirmAssistantVoiceRequest(graph) ?: return@TextButton
+                                talk()
+                            }) { Text(stringResource(R.string.assistant_confirm_voice_action)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { graph.pendingAssistantVoiceConfirmation = null }) {
+                                Text(stringResource(R.string.assistant_confirm_voice_cancel))
+                            }
+                        },
+                    )
+                }
             }
         }
     }

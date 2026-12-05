@@ -63,11 +63,22 @@ internal fun acceptAssistantIntent(graph: AppGraph, result: AssistantIntentResul
         AssistantIntentResult.Unrelated -> return
         is AssistantIntentResult.Invalid -> graph.notify(tr(result.message))
         is AssistantIntentResult.Valid -> {
-            if (graph.pendingAssistantRequest != null || graph.pendingAssistantVoiceDashboard != null) {
+            if (graph.pendingAssistantRequest != null || graph.pendingAssistantVoiceDashboard != null ||
+                graph.pendingAssistantVoiceConfirmation != null) {
                 graph.notify(tr(R.string.assistant_request_busy))
                 return
             }
             graph.pendingAssistantRequest = PendingAssistantRequest(result.request, graph.activeDashboard.takeIf { graph.signedIn })
         }
     }
+}
+
+internal fun requestAssistantVoiceConfirmation(graph: AppGraph, dashboard: String) {
+    graph.pendingAssistantVoiceConfirmation = dashboard
+}
+
+internal fun confirmAssistantVoiceRequest(graph: AppGraph): String? {
+    val dashboard = graph.pendingAssistantVoiceConfirmation ?: return null
+    graph.pendingAssistantVoiceConfirmation = null
+    return dashboard
 }

@@ -66,10 +66,10 @@ The release APK has no push notifications: they need your own build with your ow
 - Android 10 (API 29) or newer. Wear OS watch optional.
 
 ## Assistant and Gemini entry points
-On supported devices, App Actions can open a new chat, start a Gemini Live conversation, or prepare a task in the
-default profile. The Send task shortcut opens the same composer. Requests wait for sign-in and unlock; task text is
-an editable draft and is sent only after you confirm Send. Availability depends on the Assistant or Gemini provider,
-locale, and Play registration.
+On supported devices, App Actions can open a new chat, request a Gemini Live conversation, or prepare a task in the
+default profile. External voice requests require in-app confirmation before the microphone starts. The Send task
+shortcut opens the same composer. Requests wait for sign-in and unlock; task text is an editable draft and is sent
+only after you confirm Send. Availability depends on the Assistant or Gemini provider, locale, and Play registration.
 
 The public `allfather://assistant/` links accept `new-chat`, `conversation`, or `task?text=...&recipient=Hermes`.
 Task text is limited to 8,000 characters; invalid parameters are rejected. Links cannot select a dashboard or
