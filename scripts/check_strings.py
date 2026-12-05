@@ -1,6 +1,5 @@
 """Checks that translatable English and Spanish resources have matching keys and placeholders, no key is defined twice,
-and every R.string / R.plurals / R.array the code uses exists. German translations may be partial, but their keys
-and placeholders must match English.
+and every R.string / R.plurals / R.array the code uses exists.
 Run from the repo root: python scripts/check_strings.py"""
 import pathlib
 import re
