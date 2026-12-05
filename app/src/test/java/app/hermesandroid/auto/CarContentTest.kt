@@ -64,6 +64,13 @@ class CarContentTest {
         listOf("done", "error", "interrupted", "idle").forEach { assertFalse(activeCarAction(it)) }
     }
 
+    @Test fun keepsOnlyTheFiveLatestVisibleHistoryReplies() {
+        val rows = (1..10).reversed().map { id ->
+            row("""{"id":$id,"role":"assistant","content":"Answer $id"}""")
+        } + row("""{"id":11,"role":"assistant","display_kind":"hidden","content":"Hidden"}""")
+        assertEquals((6..10).map { "Answer $it" }, carReplies(rows).map { it.text })
+    }
+
     @Test fun boundsHistoryAndFallbackAnswersWithoutBreakingSurrogates() {
         val exact = "a".repeat(32_768)
         val long = "b".repeat(32_767) + "\uD83D\uDE00"

@@ -53,7 +53,7 @@ private fun appendCarText(buffer: CarAnswerBuffer, content: JsonElement?) {
 
 /** Only assistant text, never thought blocks, tool calls/results or system notes. */
 internal fun carReplies(rows: List<JsonObject>): List<CarReply> =
-    rows.sortedBy { it.num("id") ?: it.num("timestamp") ?: 0.0 }.mapNotNull { row ->
+    rows.sortedBy { it.num("id") ?: it.num("timestamp") ?: 0.0 }.asReversed().asSequence().mapNotNull { row ->
         if (row.str("role") != "assistant" || hiddenCarText(row) ||
             !(row["tool_calls"] as? JsonArray).isNullOrEmpty()) return@mapNotNull null
         val buffer = CarAnswerBuffer()
@@ -63,7 +63,7 @@ internal fun carReplies(rows: List<JsonObject>): List<CarReply> =
         val timestamp = row.num("timestamp") ?: row.num("created_at") ?: 0.0
         CarReply(row.str("id") ?: timestamp.toString(), answer.text,
             (if (timestamp > 4e10) timestamp else timestamp * 1000).toLong(), answer.truncated)
-    }
+    }.take(5).toList().asReversed()
 
 /** Buffer only the final assistant segment; never expose streaming tool commentary or reasoning. */
 internal class CarTurn {

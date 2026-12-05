@@ -16,11 +16,13 @@ import app.hermesandroid.sessions.SessionRow
 import app.hermesandroid.sessions.ChatsState
 import app.hermesandroid.chat.Subagent
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -118,7 +120,11 @@ internal class CarState(private val context: CarContext) {
                     "/api/sessions/$encoded/messages?limit=120&offset=0&order=latest&include_compacted=true&inline_images=false",
                     row.profile ?: graph.profile)).obj()
                 if (version != generation || !allowed) return@launch
-                replies.addAll(carReplies((history?.get("messages") as? JsonArray).orEmpty().mapNotNull { it.obj() }).takeLast(5))
+                val recentReplies = withContext(Dispatchers.Default) {
+                    carReplies((history?.get("messages") as? JsonArray).orEmpty().take(120).mapNotNull { it.obj() })
+                }
+                if (version != generation || !allowed) return@launch
+                replies.addAll(recentReplies)
                 attach(row, version)
                 val active = graph.client.call("subagent.list", params(row) { put("session_id", runtime) }, scoped = false).obj()
                 if (version != generation || !allowed) return@launch
