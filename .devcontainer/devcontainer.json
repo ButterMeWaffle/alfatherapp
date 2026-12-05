@@ -1,0 +1,7 @@
+{
+  "name": "AllFather Android",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "remoteUser": "vscode"
+}

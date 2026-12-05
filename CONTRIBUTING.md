@@ -2,6 +2,7 @@
 
 ## Build
 - AGP 9.4 (built-in Kotlin), Kotlin 2.4, compileSdk 37 (OkHttp 5.5 requires it), minSdk 29, JDK 17+.
+- The optional Dev Container supplies JDK 21 and Android SDK 37; GitHub Actions uses it for builds and unit tests.
 - `./gradlew testDebugUnitTest :app:assembleRelease :wear:assembleRelease`. `build.ps1` does the same with the SDK
   and Gradle home kept in `.tools/` (gitignored) and copies the APK to `AllFather.apk`.
 - Phone and watch apps share the applicationId (`app.allfather`) and must share the signing key.

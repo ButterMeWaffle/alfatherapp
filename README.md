@@ -67,6 +67,8 @@ The release APK has no push notifications: they need your own build with your ow
 
 ## Build
 JDK 17 or newer and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.properties`).
+Alternatively, reopen the repository in its Dev Container with VS Code or GitHub Codespaces; it provides JDK 21 and
+Android SDK 37.
 ```bash
 ./gradlew testDebugUnitTest :app:assembleRelease :wear:assembleRelease
 ```
