@@ -16,8 +16,9 @@
   there; `@ConscryptMode(OFF)`, else javax.crypto breaks for the BouncyCastle tests sharing the JVM). Robolectric's
   Android jars go to `.tools/robolectric-m2`. Tests that read string resources run under Robolectric with
   `application = HermesApp::class`.
-- Strings: English in `res/values/strings_*.xml`, Spanish in `res/values-es/`. Outside Compose use `tr(...)` /
-  `trPlural(...)` (`HermesApp.kt`). Text sent to the model stays English in code.
+- Strings: English in `res/values/strings_*.xml`, Spanish in `res/values-es/`, and partial German in
+  `res/values-de/` with English fallback. Outside Compose use `tr(...)` / `trPlural(...)` (`HermesApp.kt`).
+  Text sent to the model stays English in code.
 - Background work uses JobScheduler (no WorkManager): `adb shell cmd jobscheduler run -f app.allfather 7101`
   (hourly) / 7102 (calendar trigger).
 - Libraries ship no sources jar: read overloads from the compiler error, or unzip the aar from the Gradle cache.

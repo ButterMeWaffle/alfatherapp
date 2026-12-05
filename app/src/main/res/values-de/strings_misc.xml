@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alerts_by_car">mit dem Auto</string>
+    <string name="pulsepage_no_cards">Noch keine Karten.</string>
+    <string name="pulsepage_nothing_to_rate">Zurzeit gibt es nichts zu bewerten.</string>
+    <string name="pulsepage_to_rate">Zu bewerten</string>
+    <string name="phonepage_cards_help">%1$s schlägt Ereignisse als Karte im Chat vor. Du entscheidest.</string>
+    <string name="phonepage_alarms_card">Wecker und Änderungen</string>
+    <string name="phonepage_battery_help">Akkustand, Laden, Energiesparmodus, Netzwerk und Kopfhörer.</string>
+    <string name="locationpage_loading">Wird geladen…</string>
+    <string name="healthpage_help_heart">Herzfrequenz, Ruhepuls und Variabilität.</string>
+    <string name="controls_loading">Wird geladen</string>
+    <string name="pulsepage_card_put_away">Karte entfernt</string>
+</resources>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livecall_start_failed">Anruf konnte nicht gestartet werden: %1$s</string>
+    <string name="livecall_reconnect_failed">Verbindung konnte nicht wiederhergestellt werden: %1$s</string>
+    <string name="livecall_saved_title">Anruf: %1$s</string>
+    <string name="livecall_save_failed">Anruf konnte nicht gespeichert werden: %1$s</string>
+    <string name="livecall_cut_off">Anruf unterbrochen: %1$s</string>
+    <string name="livecall_gemini_closed">Gemini hat den Anruf beendet (%1$s).</string>
+    <string name="livecall_idle_hang_up">Wegen Inaktivität aufgelegt.</string>
+    <string name="readaloud_hermes_failed">Hermes-Sprachausgabe fehlgeschlagen (%1$s); es wird die Stimme des Telefons verwendet.</string>
+    <string name="readaloud_play_failed">Audio konnte nicht abgespielt werden.</string>
+    <string name="readaloud_phone_failed">Die Sprachausgabe des Telefons ist fehlgeschlagen.</string>
+    <string name="readaloud_no_voice">Auf diesem Telefon ist keine Vorlesestimme verfügbar.</string>
+    <string name="assistcard_close">Schließen</string>
+    <string name="voicepage_automatic">Automatisch</string>
+    <string name="voicepage_dictation">Diktat</string>
+    <string name="voicepage_dictation_help">Das Mikrofon im Eingabefeld schreibt, was du sagst.</string>
+    <string name="voicepage_engine_phone">Telefon</string>
+    <string name="voicepage_engine_hermes_help">Nimmt auf und Hermes wandelt Sprache in Text um (%1$s). Tippe erneut auf das Mikrofon, um den Vorgang zu beenden.</string>
+    <string name="voicepage_engine_on_device_help">Spracherkennung direkt auf dem Telefon mit laufender Textanzeige.</string>
+    <string name="voicepage_engine_phone_help">Spracherkennung des Telefons (möglicherweise über das Google-Netzwerk).</string>
+    <string name="voicepage_language">Sprache</string>
+    <string name="voicepage_language_phone">Telefonsprache</string>
+    <string name="voicepage_language_help">Diktat und Assistent verwenden diese Sprache; Gemini Live spricht sie.</string>
+    <string name="voicepage_read_aloud">Vorlesen</string>
+    <string name="voicepage_read_aloud_help">Der Lautsprecher unter jeder Antwort liest sie vor.</string>
+    <string name="voicepage_voice_hermes">Hermes-Stimme</string>
+    <string name="voicepage_voice_phone">Telefonstimme</string>
+    <string name="voicepage_voice_hermes_help">Verwendet die TTS-Funktion deines Hermes (%1$s). Bei einem Fehler wird die Stimme des Telefons verwendet.</string>
+    <string name="voicepage_voice_phone_help">Google Text-to-Speech, ohne Hermes.</string>
+    <string name="voicepage_speed">Geschwindigkeit %1$.1f×</string>
+    <string name="voicepage_stop">Stopp</string>
+    <string name="voicepage_test_voice">Stimme testen</string>
+    <string name="voicepage_voice_sample">Hallo, ich bin %1$s. So klingen meine Antworten.</string>
+    <string name="voicepage_transcription">Transkription: %1$s</string>
+    <string name="voicepage_voice">Stimme</string>
+    <string name="voicepage_live_use">Gemini Live verwenden</string>
+    <string name="voicepage_live_voice">Anrufstimme</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_description">AllFather kann den Bildschirm lesen und für dich tippen, schreiben und navigieren, aber nur, wenn du den Assistenten aufrufst. Vor dem Senden, Bezahlen, Kaufen oder Löschen wird nachgefragt. Passwörter werden nicht berührt, und in Banking- oder Passwort-Apps wird nicht gehandelt.</string>
+    <string name="shortcut_new_chat">Neuer Chat</string>
+    <string name="shortcut_talk">Sprechen</string>
+    <string name="shortcut_talk_long">Mit Gemini Live sprechen</string>
+    <string name="widget_description">Verfolge deinen letzten Chat, starte einen neuen oder sprich live.</string>
+</resources>
