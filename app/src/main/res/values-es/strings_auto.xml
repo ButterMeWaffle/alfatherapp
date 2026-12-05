@@ -26,4 +26,5 @@
     <string name="car_audio_focus">El audio no está disponible. Inténtalo cuando termine el otro audio.</string>
     <string name="car_mic_closed">Se cerró el micrófono del coche.</string>
     <string name="car_audio_failed">Se detuvo el audio del diálogo: %1$s</string>
+    <string name="car_audio_too_large">Los datos de audio son demasiado grandes o el búfer de reproducción está lleno. Reinicia el diálogo.</string>
 </resources>

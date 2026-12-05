@@ -20,6 +20,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+
+internal class CarAudioBudget {
+    private val bytes = AtomicLong()
+
+    fun acquire(size: Int): Boolean {
+        if (size > 1_048_576) return false
+        while (true) {
+            val current = bytes.get()
+            if (current + size > 4_194_304) return false
+            if (bytes.compareAndSet(current, current + size)) return true
+        }
+    }
+
+    fun release(size: Int) { bytes.updateAndGet { maxOf(0, it - size) } }
+    fun clear() { bytes.set(0) }
+}
 
 /** Car microphone + assistant audio; no communication mode, SCO routing or exclusive focus. */
 internal class CarAudio(
@@ -39,6 +56,7 @@ internal class CarAudio(
     private var track: AudioTrack? = null
     private var onMic: ((ByteArray) -> Unit)? = null
     private val queued = AtomicInteger()
+    private val budget = CarAudioBudget()
     override val pendingAudio get() = queued.get()
     private val speech = Channel<Pair<Int, ByteArray>>(128)
     private val generation = AtomicInteger()
@@ -71,7 +89,7 @@ internal class CarAudio(
                             if (n < 0) throw IllegalStateException(context.getString(R.string.readaloud_play_failed))
                             if (n == 0) delay(10) else offset += n
                         }
-                        queued.updateAndGet { maxOf(0, it - 1) }
+                        release(pcm)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -129,16 +147,25 @@ internal class CarAudio(
 
     override fun play(pcm: ByteArray) {
         if (!opened || paused) return
+        if (!budget.acquire(pcm.size)) {
+            problem(IllegalStateException(context.getString(R.string.car_audio_too_large)))
+            return
+        }
         queued.incrementAndGet()
         if (speech.trySend(generation.get() to pcm).isFailure) {
-            queued.updateAndGet { maxOf(0, it - 1) }
+            release(pcm)
             problem(IllegalStateException(context.getString(R.string.readaloud_play_failed)))
         }
     }
 
+    private fun release(pcm: ByteArray) {
+        queued.updateAndGet { maxOf(0, it - 1) }
+        budget.release(pcm.size)
+    }
+
     override fun flush() {
         generation.incrementAndGet()
-        while (speech.tryReceive().isSuccess) queued.updateAndGet { maxOf(0, it - 1) }
+        while (true) release(speech.tryReceive().getOrNull()?.second ?: break)
         track?.let { synchronized(it) { it.pause(); it.flush(); if (opened && !paused) it.play() } }
     }
 
@@ -151,7 +178,7 @@ internal class CarAudio(
         opened = false
         failed.set(true)
         stopMic()
-        speech.close(); speaker?.cancel(); speaker = null; queued.set(0)
+        speech.close(); speaker?.cancel(); speaker = null; queued.set(0); budget.clear()
         track?.let { synchronized(it) { it.pause(); it.flush(); it.release() } }; track = null
         manager.abandonAudioFocusRequest(focus)
     }

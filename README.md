@@ -95,6 +95,7 @@ answers and active background actions, or start a Gemini Live dialogue using the
 answers use a parked-only template. Answers over 32,768 UTF-16 code units are shown as an excerpt with a prompt to
 open the full answer on the phone; the stored chat is unchanged. The phone must be signed in and unlocked; voice
 dialogue needs microphone permission and the existing Gemini Live setup. Existing phone and watch calls are not taken over.
+The dialogue stops with an error if an audio chunk exceeds 1 MiB or queued audio exceeds 4 MiB.
 
 The templated UI requires Car App API 7 or newer. Google currently permits templated messaging apps only in
 internal or closed Play testing tracks. Car notifications and Assistant entry-point forwarding are not included.
