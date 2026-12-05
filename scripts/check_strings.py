@@ -1,5 +1,5 @@
-"""Checks that translatable English and Spanish resources have matching keys and placeholders, no key is defined twice,
-and every R.string / R.plurals / R.array the code uses exists.
+"""Checks the string resources of both modules: English (values/) and Spanish (values-es/) have the same keys and
+placeholders, no key is defined twice, and every R.string / R.plurals / R.array the code uses exists.
 Run from the repo root: python scripts/check_strings.py"""
 import pathlib
 import re
@@ -19,8 +19,7 @@ def load(folder):
             if k in out:
                 raise SystemExit(f"duplicate {k} in {f.name} and {out[k][0]}")
             text = "".join(e.itertext())
-            translatable = e.get("translatable", "true").lower() != "false"
-            out[k] = (f.name, sorted(m.group(0) for m in PH.finditer(text) if m.group(0) != "%%"), translatable)
+            out[k] = (f.name, sorted(m.group(0) for m in PH.finditer(text) if m.group(0) != "%%"))
     return out
 
 
@@ -29,8 +28,7 @@ for module in ("app", "wear"):
     res = pathlib.Path(module, "src/main/res")
     en, es = load(res / "values"), load(res / "values-es")
     for k in en.keys() - es.keys():
-        if en[k][2]:
-            print(f"{module}: missing in values-es: {k[1]}"); bad += 1
+        print(f"{module}: missing in values-es: {k[1]}"); bad += 1
     for k in es.keys() - en.keys():
         print(f"{module}: only in values-es: {k[1]}"); bad += 1
     for k in en.keys() & es.keys():
