@@ -12,6 +12,7 @@
     <string name="assistant_confirm_voice_message">Una app externa abrió AllFather y solicitó una sesión de voz. El micrófono empezará solo después de que confirmes.</string>
     <string name="assistant_confirm_voice_action">Iniciar voz</string>
     <string name="assistant_confirm_voice_cancel">Cancelar</string>
+    <string name="assistant_car_open_failed">No se pudo abrir AllFather en Android Auto. Ábrelo desde el lanzador del coche.</string>
     <string-array name="assistant_new_chat_synonyms">
         <item>Nuevo chat</item><item>Nuevo chat de texto</item>
     </string-array>

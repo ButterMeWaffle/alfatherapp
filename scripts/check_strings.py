@@ -48,7 +48,9 @@ for module in ("app", "wear"):
         used |= {(kinds[t], n) for t, n in re.findall(r"\bR\.(string|plurals|array)\.(\w+)", src.read_text(encoding="utf-8"))}
     for src in pathlib.Path(module, "src/main").rglob("*.xml"):
         used |= {("string", n) for n in re.findall(r"@string/(\w+)", src.read_text(encoding="utf-8"))}
-    for k in sorted(used - en.keys()):
+    gradle = pathlib.Path(module, "build.gradle.kts").read_text(encoding="utf-8")
+    generated = {("string", n) for n in re.findall(r'resValue\(\s*"string"\s*,\s*"(\w+)"', gradle)}
+    for k in sorted(used - en.keys() - generated):
         print(f"{module}: used but not defined: {k[1]}"); bad += 1
     print(f"{module}: {len(en)} resources")
 

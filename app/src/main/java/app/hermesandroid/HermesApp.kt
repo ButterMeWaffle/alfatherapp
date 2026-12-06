@@ -154,6 +154,7 @@ class AppGraph(private val context: Context) {
     var pendingAssistantRequest by mutableStateOf<app.hermesandroid.launcher.PendingAssistantRequest?>(null)
     var pendingAssistantVoiceDashboard: String? = null
     var pendingAssistantVoiceConfirmation by mutableStateOf<String?>(null)
+    var carAssistantLauncher by mutableStateOf<(() -> Unit)?>(null)
 
     /** Answers a call from Hermes: its dashboard and profile, then a Live call that starts with why it called. */
     fun answerIncoming(call: app.hermesandroid.voice.IncomingCall) {

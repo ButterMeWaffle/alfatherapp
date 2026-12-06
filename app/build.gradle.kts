@@ -40,6 +40,7 @@ android {
         targetSdk = 36
         versionCode = 5
         versionName = "1.3.0"
+        resValue("string", "shortcut_target_package", requireNotNull(applicationId))
         listOf("FCM_APP_ID", "FCM_API_KEY", "FCM_PROJECT_ID", "FCM_SENDER_ID").forEach { buildConfigField("String", it, "\"${firebase[it].orEmpty()}\"") }
     }
 
@@ -70,7 +71,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true; buildConfig = true }
+    buildFeatures { compose = true; buildConfig = true; resValues = true }
     // Robolectric downloads its Android jars into a Maven folder: keep it in .tools with the rest of the tooling.
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all { it.systemProperty("maven.repo.local", rootProject.file(".tools/robolectric-m2").path) }
