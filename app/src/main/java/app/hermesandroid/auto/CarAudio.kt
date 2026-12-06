@@ -6,6 +6,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.SystemClock
 import androidx.car.app.CarContext
 import androidx.car.app.media.CarAudioRecord
 import app.hermesandroid.R
@@ -43,6 +44,7 @@ internal class CarAudio(
     private val context: CarContext,
     private val scope: CoroutineScope,
     private val onProblem: (String) -> Unit,
+    private val onEnded: () -> Unit,
 ) : RemoteAudio {
     override val fromCar = true
     private val manager = context.getSystemService(AudioManager::class.java)
@@ -55,14 +57,21 @@ internal class CarAudio(
     private var speaker: Job? = null
     private var track: AudioTrack? = null
     private var onMic: ((ByteArray) -> Unit)? = null
-    private val queued = AtomicInteger()
     private val budget = CarAudioBudget()
-    override val pendingAudio get() = queued.get()
+    private val playbackGate = CarPlaybackGate()
+    override val pendingAudio: Int
+        get() {
+            val player = track ?: return 0
+            return synchronized(player) {
+                if (opened && playbackGate.hasPendingAudio(player.playbackHeadPosition)) 1 else 0
+            }
+        }
     private val speech = Channel<Pair<Int, ByteArray>>(128)
     private val generation = AtomicInteger()
     private val failed = AtomicBoolean()
     @Volatile private var paused = false
     @Volatile private var opened = false
+    private val closed = AtomicBoolean()
 
     override fun open(onMic: (ByteArray) -> Unit) {
         try {
@@ -108,16 +117,28 @@ internal class CarAudio(
             try {
                 val buf = ByteArray(CarAudioRecord.AUDIO_CONTENT_BUFFER_SIZE)
                 while (isActive && opened && !paused) {
+                    val couldForward = canForwardMic()
                     val n = recorder.read(buf, 0, buf.size)
                     if (n < 0) {
-                        if (opened && !paused) problem(IllegalStateException(context.getString(R.string.car_mic_closed)))
+                        if (opened && !paused && record === recorder) {
+                            close()
+                            scope.launch { onEnded() }
+                        }
                         break
                     }
-                    if (n > 0 && isActive && opened && !paused && record === recorder) onMic?.invoke(buf.copyOf(n))
+                    if (n > 0 && isActive && opened && !paused && record === recorder &&
+                        couldForward && canForwardMic()) onMic?.invoke(buf.copyOf(n))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) { if (opened && !paused) problem(e) }
+        }
+    }
+
+    private fun canForwardMic(): Boolean {
+        val player = track ?: return false
+        return synchronized(player) {
+            opened && !paused && playbackGate.canForwardMic(player.playbackHeadPosition, SystemClock.elapsedRealtime())
         }
     }
 
@@ -142,31 +163,79 @@ internal class CarAudio(
 
     private fun problem(e: Exception) {
         if (!failed.compareAndSet(false, true)) return
-        scope.launch { onProblem(context.getString(R.string.car_audio_failed, e.message.orEmpty())) }
+        scope.launch { if (!closed.get()) onProblem(context.getString(R.string.car_audio_failed, e.message.orEmpty())) }
     }
 
     override fun play(pcm: ByteArray) {
-        if (!opened || paused) return
-        if (!budget.acquire(pcm.size)) {
-            problem(IllegalStateException(context.getString(R.string.car_audio_too_large)))
-            return
-        }
-        queued.incrementAndGet()
-        if (speech.trySend(generation.get() to pcm).isFailure) {
-            release(pcm)
-            problem(IllegalStateException(context.getString(R.string.readaloud_play_failed)))
+        val player = track ?: return
+        synchronized(player) {
+            if (!opened || paused) return
+            if (!budget.acquire(pcm.size)) {
+                problem(IllegalStateException(context.getString(R.string.car_audio_too_large)))
+                return
+            }
+            if (speech.trySend(generation.get() to pcm).isFailure) {
+                release(pcm)
+                problem(IllegalStateException(context.getString(R.string.readaloud_play_failed)))
+            } else {
+                playbackGate.enqueue(pcm.size)
+            }
         }
     }
 
     private fun release(pcm: ByteArray) {
-        queued.updateAndGet { maxOf(0, it - 1) }
         budget.release(pcm.size)
     }
 
     override fun flush() {
-        generation.incrementAndGet()
-        while (true) release(speech.tryReceive().getOrNull()?.second ?: break)
-        track?.let { synchronized(it) { it.pause(); it.flush(); if (opened && !paused) it.play() } }
+        track?.let {
+            synchronized(it) {
+                generation.incrementAndGet()
+                while (true) release(speech.tryReceive().getOrNull()?.second ?: break)
+                it.pause()
+                it.flush()
+                playbackGate.clear(SystemClock.elapsedRealtime())
+                if (opened && !paused) it.play()
+            }
+        }
+    }
+
+    /** Accessed under the AudioTrack lock; playback positions count mono PCM16 frames, not queued chunks. */
+    internal class CarPlaybackGate {
+        private var submittedFrames = 0L
+        private var playedFrames = 0L
+        private var previousHead = 0L
+        private var wasPlaying = false
+        private var quietUntil = 0L
+
+        fun enqueue(bytes: Int) {
+            submittedFrames += bytes / 2
+            if (bytes > 0) wasPlaying = true
+        }
+
+        fun hasPendingAudio(head: Int): Boolean {
+            val unsignedHead = head.toLong() and 0xffffffffL
+            playedFrames += (unsignedHead - previousHead) and 0xffffffffL
+            previousHead = unsignedHead
+            return playedFrames < submittedFrames
+        }
+
+        fun canForwardMic(head: Int, now: Long): Boolean {
+            if (hasPendingAudio(head)) return false
+            if (wasPlaying) {
+                wasPlaying = false
+                quietUntil = now + 200
+            }
+            return now >= quietUntil
+        }
+
+        fun clear(now: Long) {
+            submittedFrames = 0
+            playedFrames = 0
+            previousHead = 0
+            wasPlaying = false
+            quietUntil = now + 200
+        }
     }
 
     private fun stopMic() {
@@ -175,10 +244,11 @@ internal class CarAudio(
     }
 
     override fun close() {
+        if (!closed.compareAndSet(false, true)) return
         opened = false
         failed.set(true)
         stopMic()
-        speech.close(); speaker?.cancel(); speaker = null; queued.set(0); budget.clear()
+        speech.close(); speaker?.cancel(); speaker = null; budget.clear()
         track?.let { synchronized(it) { it.pause(); it.flush(); it.release() } }; track = null
         manager.abandonAudioFocusRequest(focus)
     }

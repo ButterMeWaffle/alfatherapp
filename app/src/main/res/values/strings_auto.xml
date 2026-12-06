@@ -6,15 +6,25 @@
     <string name="car_dialog">Start dialogue</string>
     <string name="car_end_dialog">End dialogue</string>
     <string name="car_dialog_active">Dialogue active</string>
+    <string name="car_dialog_starting">Starting dialogue</string>
+    <string name="car_title_with_status">%1$s · %2$s</string>
     <string name="car_dialog_busy">A voice conversation is already active on the phone or watch.</string>
     <string name="car_background">Active background actions</string>
+    <string name="car_actions">Actions</string>
+    <string name="car_sessions">──── ◇ Conversations ◇ ────</string>
+    <plurals name="car_active_count">
+        <item quantity="one">%1$d active</item>
+        <item quantity="other">%1$d active</item>
+    </plurals>
     <string name="car_no_actions">No active background actions</string>
     <string name="car_no_chats">No conversations yet. Send a message to Hermes.</string>
     <string name="car_loading">Loading conversations</string>
     <string name="car_no_reply">No Hermes answer yet</string>
     <string name="car_working">Hermes is working</string>
-    <string name="car_full_reply">Show answer</string>
-    <string name="car_full_reply_hint">Available while parked. Long answers may require your phone.</string>
+    <string name="car_older_messages">Older messages</string>
+    <string name="car_new_answer">New answer</string>
+    <string name="car_full_reply">Full answer</string>
+    <string name="car_full_reply_hint">Full text is available while parked.</string>
     <string name="car_reply_truncated">This answer is too long for the car. Open the full answer on your phone.</string>
     <string name="car_message_hint">Message Hermes</string>
     <string name="car_confirm_send">Send this message to Hermes?</string>

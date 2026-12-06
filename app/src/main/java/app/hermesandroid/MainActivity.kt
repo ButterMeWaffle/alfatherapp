@@ -80,22 +80,26 @@ import app.hermesandroid.launcher.parseAssistantIntent
 import app.hermesandroid.launcher.acceptAssistantIntent
 import app.hermesandroid.launcher.confirmAssistantVoiceRequest
 import app.hermesandroid.launcher.requestAssistantVoiceConfirmation
+internal fun shouldLockAfterBackground(biometricLock: Boolean, stoppedAt: Long, now: Long): Boolean =
+    biometricLock && stoppedAt > 0 && now - stoppedAt > 5 * 60_000
 
 // FragmentActivity: BiometricPrompt needs one.
 class MainActivity : FragmentActivity() {
     private var stoppedAt = 0L
+    private var assistantForCar by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        assistantForCar = savedInstanceState?.getBoolean("assistant_for_car") == true
         if (savedInstanceState == null) handleLink(intent)
         val graph = graph
         setContent {
             AfTheme {
-                LaunchedEffect(graph.signedIn, graph.locked, graph.pendingAssistantRequest) {
+                LaunchedEffect(graph.signedIn, graph.locked, graph.pendingAssistantRequest, graph.carAssistantLauncher) {
                     val pending = graph.pendingAssistantRequest ?: return@LaunchedEffect
-                    if (!graph.signedIn || graph.locked) return@LaunchedEffect
+                    if (!graph.signedIn || graph.locked || graph.carAssistantLauncher != null) return@LaunchedEffect
                     graph.pendingAssistantRequest = null
                     if (pending.dashboard != null && pending.dashboard != graph.activeDashboard) {
                         graph.notify(getString(R.string.assistant_dashboard_changed))
@@ -121,7 +125,9 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
-                if (graph.locked && graph.store.biometricLock) LockScreen(::authenticate) else Root(graph)
+                if (assistantForCar && graph.carAssistantLauncher != null && graph.signedIn && !graph.locked) {
+                    LaunchedEffect(Unit) { finish() }
+                } else if (graph.locked && graph.store.biometricLock) LockScreen(::authenticate) else Root(graph)
                 graph.pendingAssistantVoiceConfirmation?.let {
                     AlertDialog(
                         onDismissRequest = { graph.pendingAssistantVoiceConfirmation = null },
@@ -144,6 +150,11 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("assistant_for_car", assistantForCar)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onStop() {
         super.onStop()
         stoppedAt = SystemClock.elapsedRealtime()
@@ -161,7 +172,7 @@ class MainActivity : FragmentActivity() {
         graph.location.onAppOpen()
         graph.health.sync("foreground")
         // Lock again after five minutes away.
-        if (stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt > 5 * 60_000) graph.locked = true
+        if (shouldLockAfterBackground(graph.store.biometricLock, stoppedAt, SystemClock.elapsedRealtime())) graph.locked = true
     }
 
     private fun authenticate() {
@@ -195,7 +206,7 @@ class MainActivity : FragmentActivity() {
         val dashboard = graph.pendingAssistantVoiceDashboard
         val guard: (() -> Boolean)? = dashboard?.let { {
             graph.signedIn && !graph.locked && graph.activeDashboard == it &&
-                graph.profile == "default"
+                graph.profile == "default" && graph.carAssistantLauncher == null
         } }
         if (guard != null && !guard()) {
             graph.pendingAssistantVoiceDashboard = null
@@ -210,10 +221,19 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handleLink(intent: Intent?) {
+        assistantForCar = false
         val assistant = parseAssistantIntent(intent)
         if (assistant != AssistantIntentResult.Unrelated) {
             intent?.data = null
             acceptAssistantIntent(graph, assistant)
+            if (assistant is AssistantIntentResult.Valid) {
+                try {
+                    graph.carAssistantLauncher?.let { it(); assistantForCar = true }
+                } catch (e: Exception) {
+                    assistantForCar = false
+                    graph.notify(getString(R.string.assistant_car_open_failed))
+                }
+            }
             return
         }
         when (intent?.getStringExtra(app.hermesandroid.launcher.EXTRA_LAUNCH)) {

@@ -12,6 +12,7 @@
     <string name="assistant_confirm_voice_message">Eine externe App hat AllFather geöffnet und eine Sprachsitzung angefordert. Das Mikrofon startet erst nach deiner Bestätigung.</string>
     <string name="assistant_confirm_voice_action">Sprache starten</string>
     <string name="assistant_confirm_voice_cancel">Abbrechen</string>
+    <string name="assistant_car_open_failed">AllFather konnte nicht in Android Auto geöffnet werden. Öffne es über den Fahrzeug-Launcher.</string>
     <string-array name="assistant_new_chat_synonyms">
         <item>Neuer Chat</item><item>Neuer Textchat</item>
     </string-array>

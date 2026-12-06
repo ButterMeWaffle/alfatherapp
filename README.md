@@ -93,6 +93,35 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 Then open the app, enter your dashboard address, username and password (or tap "Ask Hermes" for a prompt that
 makes Hermes set it up and send you a sign-in link).
 
+## Developing and contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for build notes and library gotchas.
+
+### Android Auto simulator controller
+
+The repository's Copilot **Android Auto** canvas controls the Desktop Head Unit (DHU) from a side panel.
+It checks the USB connection, starts and stops the simulator, and sends live debugging commands.
+
+![Android Auto controller canvas showing connection status, display settings and live debugging controls](docs/readme/android-auto-controller.png)
+
+*Screenshot of the controller; the device identifier is hidden.*
+
+Install the DHU through Android Studio's SDK Manager, enable USB debugging and Android Auto developer mode,
+and start the head unit server on the phone. Connect exactly one authorized phone, then ask Copilot to open
+the Android Auto canvas. The controller requires `adb` on `PATH`; the DHU opens in a separate window.
+Stopping affects only the simulator started by the canvas and leaves its ADB port forward in place.
+
+Before starting, choose a 480p, 720p, 1080p or cropped wide-screen preset, display density and touch/rotary
+input. Optional windows show the instrument cluster or media playback. Display changes require a restart;
+density affects the simulated display and window size, not an independent zoom.
+
+While running, the controller offers navigation, day/night, focus and microphone commands.
+**Driving restrictions** requests driving (ON) or parking (OFF) in the DHU only. The label records the last
+request, **not a confirmed vehicle state**. The generated configuration enables driving-status, speed,
+gear and parking-brake sensors: OFF requests zero speed, park gear and an engaged parking brake; ON requests
+drive gear and 10 m/s. The phone and car host determine the actual effect; this does not bypass real driving
+restrictions.
+
 ## Push notifications (optional)
 Without this the app works, just without notifications.
 1. Create a Firebase project, add an Android app with package `app.allfather`, download `google-services.json`
@@ -102,16 +131,50 @@ Without this the app works, just without notifications.
 4. In the app: Settings > Notifications (the relay URL defaults to `http://<dashboard host>:8787`).
 
 ## Android Auto
-Open AllFather in Android Auto to browse recent conversations, send messages with confirmation, view assistant
-answers and active background actions, or start a Gemini Live dialogue using the car microphone and audio. Full
-answers use a parked-only template. Answers over 32,768 UTF-16 code units are shown as an excerpt with a prompt to
-open the full answer on the phone; the stored chat is unchanged. The phone must be signed in and unlocked; voice
-dialogue needs microphone permission and the existing Gemini Live setup. Existing phone and watch calls are not taken over.
-The dialogue stops with an error if an audio chunk exceeds 1 MiB or queued audio exceeds 4 MiB.
+
+![Android Auto overview with action buttons and blurred session titles](docs/readme/android-auto.png)
+
+*Desktop Head Unit screenshot; session titles are blurred for privacy.*
+
+Open AllFather in Android Auto to browse conversations, send a new message, read or reply by voice, and
+view active chat subagents and voice-dialogue jobs. Each visible question and answer is shown separately from
+other exchanges, newest first, and the host reads only the selected answer. Older exchanges are available through
+**Older messages**; the car host limits the number of entries per page. Open conversations update when replies
+arrive; when browsing older messages, **New answer** returns to the latest page. System notices, reasoning-only
+blocks, tool calls/results, hidden rows and internal worker chats are excluded. **Full answer** opens the selected
+answer in a parked-only template; Android Auto enforces the driving restriction. Answers over 32,768 UTF-16 code
+units are shown as an excerpt with a prompt to open the full answer on the phone. The stored chat is unchanged.
+Message input uses the host's input UI and an explicit send confirmation.
+
+On Car App API 8 and newer, home actions use outlined button icons above the conversations section. Their fills
+and glyphs follow the app's selected appearance theme. Supported action buttons use the same surface color, and
+theme changes update the car UI without reconnecting. Page/list backgrounds, standard controls and day/night
+styling remain host-controlled; the host may override requested colors for contrast. Section-heading typography
+and spacing are controlled by the car host. The conversations heading uses thin line and diamond characters as a
+visual separator, not an extra list row. API 7 uses header actions and a separate actions section.
+
+The background action counts and lists running/waiting sessions, active subagents and dialogue jobs already known
+to the app. A dialogue job represented by an active session is counted only once. Conversation actions appear in
+the header, while the car host retains its read-aloud and reply controls. The home header shows when a car dialogue
+is starting or active and offers an end-dialogue action.
+
+**Start dialogue** uses the phone app's existing Gemini Live configuration and Hermes job bridge, with the car
+microphone and assistant audio rather than phone-call/SCO routing. Media pauses during the dialogue; navigation
+or other transient audio focus interrupts microphone capture and dialogue playback, which resume when focus
+returns. During car speech playback, microphone audio is not forwarded; it resumes after playback and a short
+echo tail. Speaking over an answer does not interrupt it. Normal microphone closure ends the dialogue and returns
+to the overview without a retry screen. Dismissing the host's microphone UI immediately stops queued and buffered
+car speech, even during a reply. Phone and watch audio behavior is unchanged.
+
+The phone must be signed in and AllFather unlocked; its app screen does not need to stay open. The car session
+publishes state changes independently of the phone's Compose UI. Microphone permission is requested through
+Android Auto. Existing phone/watch calls are not taken over, and disconnecting the car ends its dialogue.
+External Assistant voice requests require confirmation before starting the microphone, including when forwarded
+to a connected car. Audio chunks over 1 MiB or a queued audio buffer over 4 MiB stop the dialogue with an error.
 
 The templated UI requires Car App API 7 or newer. Google currently permits templated messaging apps only in
-internal or closed Play testing tracks. Car notifications and Assistant entry-point forwarding are not included.
-Test audio focus and routing with an Android Auto head unit or the
+internal or closed Play testing tracks. Car notifications are not included. Test audio focus and routing with an
+Android Auto head unit or the
 [Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu).
 
 ## Host skills (recommended)

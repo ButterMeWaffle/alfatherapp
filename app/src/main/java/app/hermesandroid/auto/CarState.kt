@@ -6,21 +6,29 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import app.hermesandroid.R
 import app.hermesandroid.graph
 import app.hermesandroid.net.HermesEvent
 import app.hermesandroid.net.bool
 import app.hermesandroid.net.obj
+import app.hermesandroid.net.num
 import app.hermesandroid.net.str
 import app.hermesandroid.sessions.SessionRow
 import app.hermesandroid.sessions.ChatsState
 import app.hermesandroid.chat.Subagent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -32,7 +40,9 @@ import java.net.URLEncoder
 internal class CarState(private val context: CarContext) {
     val graph = context.graph
     val scope = MainScope()
+    private val snapshotNotifications = CarSnapshotNotifications(scope)
     val replies = mutableStateListOf<CarReply>()
+    val history = mutableStateListOf<CarHistoryMessage>()
     val agents = mutableStateListOf<Subagent>()
     val chats = mutableStateListOf<SessionRow>()
     var chatsLoading by mutableStateOf(false)
@@ -47,6 +57,10 @@ internal class CarState(private val context: CarContext) {
         private set
     var running by mutableStateOf(false)
         private set
+    var loadingOlder by mutableStateOf(false)
+        private set
+    var hasOlder by mutableStateOf(false)
+        private set
     var contextVersion by mutableStateOf(0)
         private set
     var startingDialog by mutableStateOf(false)
@@ -56,6 +70,12 @@ internal class CarState(private val context: CarContext) {
     private var epoch = -1
     private var generation = 0
     private val turn = CarTurn()
+    private val historyBuffer = CarHistoryBuffer()
+    private val historyMutex = Mutex()
+    private var historyJob: Job? = null
+    private var historyOffset = 0
+    private var oldestRawId: Long? = null
+    private var conversationVisible = false
     private var ownsDialog = false
     private var dialogToken = 0
     private var dashboard = graph.activeDashboard
@@ -70,7 +90,8 @@ internal class CarState(private val context: CarContext) {
                 generation++
                 contextVersion++
                 selected = null; runtime = null; epoch = -1
-                replies.clear(); agents.clear(); chats.clear(); turn.clear()
+                replies.clear(); history.clear(); historyBuffer.clear(); agents.clear(); chats.clear(); turn.clear()
+                historyJob?.cancel(); historyOffset = 0; oldestRawId = null; hasOlder = false; loadingOlder = false
                 chatsLoading = false; chatsError = null
                 loading = false; sending = false; running = false; error = null
                 stopDialog()
@@ -111,21 +132,15 @@ internal class CarState(private val context: CarContext) {
     fun open(row: SessionRow) {
         if (!allowed || !carChatSource(row.source)) return
         val version = ++generation
-        selected = row; runtime = null; replies.clear(); agents.clear(); turn.clear()
+        historyJob?.cancel()
+        selected = row; runtime = null; replies.clear(); history.clear(); historyBuffer.clear(); agents.clear(); turn.clear()
+        historyOffset = 0; oldestRawId = null; hasOlder = false; loadingOlder = false
         loading = true; running = false; error = null
         scope.launch {
             try {
-                val encoded = URLEncoder.encode(row.id, "UTF-8")
-                val history = graph.client.rest("GET", graph.client.withProfile(
-                    "/api/sessions/$encoded/messages?limit=120&offset=0&order=latest&include_compacted=true&inline_images=false",
-                    row.profile ?: graph.profile)).obj()
-                if (version != generation || !allowed) return@launch
-                val recentReplies = withContext(Dispatchers.Default) {
-                    carReplies((history?.get("messages") as? JsonArray).orEmpty().take(120).mapNotNull { it.obj() })
-                }
-                if (version != generation || !allowed) return@launch
-                replies.addAll(recentReplies)
                 attach(row, version)
+                historyMutex.withLock { fetchHistory(row, version, older = false) }
+                if (version != generation || !allowed) return@launch
                 val active = graph.client.call("subagent.list", params(row) { put("session_id", runtime) }, scoped = false).obj()
                 if (version != generation || !allowed) return@launch
                 agents.clear()
@@ -139,6 +154,93 @@ internal class CarState(private val context: CarContext) {
                 if (version == generation) error = context.getString(R.string.car_load_failed, e.message.orEmpty())
             } finally {
                 if (version == generation) loading = false
+            }
+        }
+    }
+
+    private fun publishHistory() {
+        history.clear()
+        history.addAll(historyBuffer.messages)
+        replies.clear()
+        replies.addAll(history.filter { it.role == CarRole.Assistant }.map { CarReply(it.id, it.text, it.time, it.truncated) })
+    }
+
+    private suspend fun fetchHistory(row: SessionRow, version: Int, older: Boolean) {
+        val revision = historyBuffer.revision
+        val encoded = URLEncoder.encode(row.id, "UTF-8")
+        val anchor = if (older) oldestRawId else null
+        var offset = if (older && anchor != null) maxOf(0, historyOffset - 120) else if (older) historyOffset else 0
+        var passedAnchor = false
+        val checkedOffsets = mutableSetOf<Int>()
+        var rows: List<JsonObject>
+        while (true) {
+            if (!checkedOffsets.add(offset)) throw IllegalStateException("History changed; reopen the conversation")
+            val result = graph.client.rest("GET", graph.client.withProfile(
+                "/api/sessions/$encoded/messages?limit=120&offset=$offset&order=latest&include_compacted=true&inline_images=false",
+                row.profile ?: graph.profile)).obj() ?: throw IllegalStateException("Invalid history response")
+            if (version != generation || !allowed) return
+            rows = (result["messages"] as? JsonArray ?: throw IllegalStateException("Missing history messages"))
+                .mapNotNull { it.obj() }
+            if (anchor == null || passedAnchor || rows.isEmpty()) break
+            val ids = rows.mapNotNull { it.num("id")?.toLong() }
+            when (carHistorySeek(ids, anchor, rows.size, offset)) {
+                CarHistorySeek.Found -> break
+                CarHistorySeek.AfterAnchor -> { passedAnchor = true; offset += rows.size }
+                CarHistorySeek.Next -> offset += rows.size
+                CarHistorySeek.Previous -> offset = maxOf(0, offset - 120)
+                CarHistorySeek.Invalid -> throw IllegalStateException("History changed; reopen the conversation")
+            }
+        }
+        if (older || historyOffset == 0) {
+            historyOffset = offset + rows.size
+            hasOlder = rows.size == 120
+            val oldest = rows.mapNotNull { it.num("id")?.toLong() }.minOrNull()
+            if (oldest != null) oldestRawId = oldest
+        }
+        val visibleRows = if (anchor == null) rows else rows.filter { (it.num("id")?.toLong() ?: anchor) <= anchor }
+        val messages = withContext(Dispatchers.Default) { carHistory(visibleRows.take(120)) }
+        if (version != generation || !allowed) return
+        historyBuffer.update(messages, older, revision)
+        publishHistory()
+    }
+
+    fun conversationVisible(visible: Boolean) {
+        conversationVisible = visible
+        if (visible && !loading) refreshHistory()
+    }
+
+    private fun refreshHistory() {
+        val row = selected ?: return
+        if (!allowed || !conversationVisible) return
+        val version = generation
+        historyJob?.cancel()
+        historyJob = scope.launch {
+            delay(300)
+            try {
+                historyMutex.withLock { fetchHistory(row, version, older = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (version == generation && allowed) error = context.getString(R.string.car_load_failed, e.message.orEmpty())
+            }
+        }
+    }
+
+    fun loadOlder(onLoaded: () -> Unit) {
+        val row = selected ?: return
+        if (!allowed || loadingOlder || !hasOlder) return
+        val version = generation
+        loadingOlder = true
+        scope.launch {
+            try {
+                historyMutex.withLock { fetchHistory(row, version, older = true) }
+                if (version == generation && allowed) onLoaded()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (version == generation && allowed) error = context.getString(R.string.car_load_failed, e.message.orEmpty())
+            } finally {
+                if (version == generation) loadingOlder = false
             }
         }
     }
@@ -183,14 +285,18 @@ internal class CarState(private val context: CarContext) {
                     val id = created.str("session_id") ?: error(context.getString(R.string.quickchat_no_chat))
                     val stored = created.str("stored_session_id") ?: error(context.getString(R.string.quickchat_no_chat))
                     selected = SessionRow(stored, context.getString(R.string.car_new_chat), null, 0.0, "desktop", false, profile = profile)
-                    replies.clear(); agents.clear(); runtime = id; epoch = connected
+                    replies.clear(); history.clear(); historyBuffer.clear(); agents.clear()
+                    historyOffset = 0; oldestRawId = null; hasOlder = false
+                    runtime = id; epoch = connected
                     id
                 }
                 check(version == generation && allowed && connected == graph.connectedEpoch)
+                historyBuffer.append(CarHistoryMessage("local-${System.nanoTime()}", CarRole.User, text.trim(), System.currentTimeMillis()))
+                publishHistory()
                 // Submit once: a timeout may mean Hermes already accepted the message.
                 graph.client.call("prompt.submit", params(row) { put("session_id", sid); put("text", text.trim()) },
                     timeoutMs = 60_000, scoped = false)
-                if (version == generation && allowed) { refreshChats(); onSent() }
+                if (version == generation && allowed) { refreshChats(); refreshHistory(); onSent() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -229,10 +335,16 @@ internal class CarState(private val context: CarContext) {
                     }
                     if (graph.liveCall.active) { error = context.getString(R.string.car_dialog_busy); return@launch }
                     ownsDialog = true
-                    graph.liveCall.start(remote = CarAudio(context, scope) { problem ->
-                        error = problem
-                        stopDialog()
-                    })
+                    graph.liveCall.start(remote = CarAudio(context, scope,
+                        onProblem = { problem ->
+                            if (ticket == dialogToken && ownsDialog) {
+                                error = problem
+                                stopDialog()
+                            }
+                        },
+                        onEnded = {
+                            if (ticket == dialogToken && ownsDialog) stopDialog()
+                        }))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -256,9 +368,11 @@ internal class CarState(private val context: CarContext) {
 
     val dialogActive get() = ownsDialog && graph.liveCall.active
     val dialogRequested get() = startingDialog || dialogActive
+    val activeSessions get() = carActiveSessions(chats + graph.chats.sessions, graph.chats.running,
+        selected, running, graph.pulse.homeChatId)
 
     private fun onEvent(event: HermesEvent) {
-        if (allowed && event.type == "sessions.changed") { refreshChats(); return }
+        if (allowed && event.type == "sessions.changed") { refreshChats(); refreshHistory(); return }
         if (!allowed || event.sessionId != runtime || epoch != graph.connectedEpoch) return
         val p = event.payload
         val reply = turn.accept(event)
@@ -270,9 +384,11 @@ internal class CarState(private val context: CarContext) {
                     error = if (p.str("status") == "error") p.str("error") ?: context.getString(R.string.chatstate_hermes_error)
                         else context.getString(R.string.chatstate_stopped)
                 } else if (reply != null) {
-                    replies += CarReply("live-${System.nanoTime()}", reply.text, System.currentTimeMillis(), reply.truncated)
-                    while (replies.size > 5) replies.removeAt(0)
+                    historyBuffer.append(CarHistoryMessage("live-${System.nanoTime()}", CarRole.Assistant,
+                        reply.text, System.currentTimeMillis(), reply.truncated))
+                    publishHistory()
                 }
+                refreshHistory()
             }
             "error" -> { running = false; error = p.str("message") ?: context.getString(R.string.chatstate_hermes_error) }
         }
@@ -289,6 +405,22 @@ internal class CarState(private val context: CarContext) {
         stopDialog()
         unsubscribe()
         generation++
+        snapshotNotifications.close()
         scope.cancel()
+    }
+}
+
+/** Car templates have no Compose recomposer to publish global state writes to snapshotFlow. */
+internal class CarSnapshotNotifications(scope: CoroutineScope) {
+    private val writes = Channel<Unit>(Channel.CONFLATED)
+    private val observer = Snapshot.registerGlobalWriteObserver { writes.trySend(Unit) }
+    private val job = scope.launch {
+        for (write in writes) Snapshot.sendApplyNotifications()
+    }
+
+    fun close() {
+        observer.dispose()
+        writes.close()
+        job.cancel()
     }
 }
