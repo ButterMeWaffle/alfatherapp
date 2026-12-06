@@ -136,11 +136,14 @@ class ChatState(val graph: AppGraph, private val context: Context) {
 
     // Composer
     var draft by mutableStateOf("")
+    /** Text handed over by an assistant is a prompt, not a local slash command. */
+    var literalDraft by mutableStateOf(false)
     /** The next message goes with [COUNCIL_RULES]: the agent asks its helper bots before answering (that one message). */
     var council by mutableStateOf(false)
     val attachments = mutableStateListOf<Attachment>()
     var pendingSend by mutableStateOf<String?>(null)
         private set
+    private var pendingSendLiteral = false
     var busyAction by mutableStateOf(BusyAction.Queue)
     val slashCommands = mutableStateListOf<SlashCommand>()
     var takeoverOffered by mutableStateOf(false)
@@ -152,7 +155,8 @@ class ChatState(val graph: AppGraph, private val context: Context) {
     private var current = -1 // index of the assistant message receiving deltas
     private var turnHadText = false
     private var nextKey = 0L
-    private val drafts = mutableMapOf<String, String>()
+    private data class Draft(val text: String, val literal: Boolean)
+    private val drafts = mutableMapOf<String, Draft>()
 
     /** Profile this chat lives in: a Bot Chat belongs to its bot's profile, everything else to the active one. */
     var chatProfile by mutableStateOf<String?>(null)
@@ -192,7 +196,8 @@ class ChatState(val graph: AppGraph, private val context: Context) {
         graph.page = null // the chat is the home screen: whatever page was over it goes
         storedId = stored
         this.title = title
-        draft = drafts[stored].orEmpty()
+        draft = drafts[stored]?.text.orEmpty()
+        literalDraft = drafts[stored]?.literal ?: false
         graph.chats.markSeen(stored)
         graph.scope.launch {
             // Saved chats open at once (read-only until the server answers); the file is read off the main thread.
@@ -258,7 +263,7 @@ class ChatState(val graph: AppGraph, private val context: Context) {
 
     fun close() {
         // Leaving a chat: what came in while it was on screen was read.
-        storedId?.let { id -> if (draft.isNotBlank()) drafts[id] = draft else drafts.remove(id); writeCache(id); graph.chats.markSeen(id) }
+        storedId?.let { id -> if (draft.isNotBlank()) drafts[id] = Draft(draft, literalDraft) else drafts.remove(id); writeCache(id); graph.chats.markSeen(id) }
         opened++
         asked = false
         chatProfile = null
@@ -279,6 +284,8 @@ class ChatState(val graph: AppGraph, private val context: Context) {
         contextPercent = null
         statusText = null
         pendingSend = null
+        pendingSendLiteral = false
+        literalDraft = false
         takeoverOffered = false
         hasOlder = false
         historyOffset = 0
@@ -322,7 +329,9 @@ class ChatState(val graph: AppGraph, private val context: Context) {
     private suspend fun afterAttach() {
         pendingSend?.let { text ->
             pendingSend = null
-            submit(text)
+            val literal = pendingSendLiteral
+            pendingSendLiteral = false
+            submit(text, literal = literal)
         }
         loadSlashCatalog()
         loadBusyMode()
@@ -412,29 +421,33 @@ class ChatState(val graph: AppGraph, private val context: Context) {
         val text = draft.trim()
         if (text.isEmpty() && attachments.isEmpty()) return
         if (workerChat) { addSystem(tr(R.string.chatstate_worker_no_messages, agentName)); return }
+        val literal = literalDraft
+        literalDraft = false
         draft = ""
         asked = true
         // Fresh phone context for the turn about to start (spaced 30 s).
         graph.phone.sync("message")
         graph.location.onMessage()
-        if (text.startsWith("/") && attachments.isEmpty()) {
+        if (!literal && text.startsWith("/") && attachments.isEmpty()) {
             graph.scope.launch { runSlash(text) }
             return
         }
         if (runtimeId == null) {
             // Type while reconnecting: it goes out once the chat is attached.
+            pendingSendLiteral = literal
             pendingSend = text
             return
         }
         graph.scope.launch {
             val withRefs = uploadAttachments(text) ?: return@launch
-            if (running) busySend(withRefs, action ?: busyAction) else submit(withRefs)
+            if (running) busySend(withRefs, action ?: busyAction, literal) else submit(withRefs, literal = literal)
         }
     }
 
     fun cancelPendingSend() {
-        pendingSend?.let { draft = it }
+        pendingSend?.let { draft = it; literalDraft = pendingSendLiteral }
         pendingSend = null
+        pendingSendLiteral = false
     }
 
     /** Steps of phone control taken since the user's own last message (see control/PhoneAgent). */
@@ -454,7 +467,9 @@ class ChatState(val graph: AppGraph, private val context: Context) {
     }
 
     /** `control`: a follow-up of phone control (not the user's words): it keeps the step count; `image`, its capture. */
-    private suspend fun submit(text: String, queued: Boolean = false, control: Boolean = false, image: ByteArray? = null) {
+    private suspend fun submit(
+        text: String, queued: Boolean = false, control: Boolean = false, image: ByteArray? = null, literal: Boolean = false,
+    ) {
         val sid = runtimeId ?: return
         if (!control) controlSteps = 0
         // With phone control on, the user's words go with the rules and the screen; the bubble shows only the words.
@@ -492,6 +507,7 @@ class ChatState(val graph: AppGraph, private val context: Context) {
             running = false
             // The socket died under the send: it goes out again once the chat is attached.
             messages.removeAt(messages.indexOfLast { it.role == Role.User && it.text == text }.takeIf { it >= 0 } ?: return)
+            pendingSendLiteral = literal
             pendingSend = text
         } catch (e: Exception) {
             running = false
@@ -499,11 +515,11 @@ class ChatState(val graph: AppGraph, private val context: Context) {
         }
     }
 
-    private suspend fun busySend(text: String, action: BusyAction) {
+    private suspend fun busySend(text: String, action: BusyAction, literal: Boolean) {
         val sid = runtimeId ?: return
         try {
             when (action) {
-                BusyAction.Queue -> submit(text, queued = true)
+                BusyAction.Queue -> submit(text, queued = true, literal = literal)
                 BusyAction.Steer -> {
                     val r = rpc("session.steer", buildJsonObject { put("session_id", sid); put("text", text) }).obj()
                     if (r?.str("status") == "rejected") addSystem(tr(R.string.chatstate_steer_rejected, agentName), error = true)

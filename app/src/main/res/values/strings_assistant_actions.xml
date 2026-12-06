@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_task_shortcut">Send Hermes a task</string>
+    <string name="assistant_invalid_link">This assistant link is not supported.</string>
+    <string name="assistant_invalid_recipient">This app can send tasks only to Hermes or AllFather.</string>
+    <string name="assistant_invalid_task">The task is too long or contains unsupported control characters.</string>
+    <string name="assistant_request_busy">An assistant request is already waiting. Unlock the app and finish it first.</string>
+    <string name="assistant_dashboard_changed">This assistant request is no longer valid. Please request it again.</string>
+    <string name="assistant_review_task">Review the task and tap Send to submit it to Hermes.</string>
+    <string name="assistant_voice_busy">A voice conversation is already active on the phone or watch.</string>
+    <string name="assistant_confirm_voice_title">Start live voice conversation?</string>
+    <string name="assistant_confirm_voice_message">An external app opened AllFather and requested a voice session. The microphone will start only after you confirm.</string>
+    <string name="assistant_confirm_voice_action">Start voice</string>
+    <string name="assistant_confirm_voice_cancel">Cancel</string>
+    <string-array name="assistant_new_chat_synonyms">
+        <item>New chat</item><item>New text chat</item>
+    </string-array>
+    <string-array name="assistant_conversation_synonyms">
+        <item>New conversation</item><item>Voice dialogue</item><item>Talk to Hermes</item>
+    </string-array>
+    <string-array name="assistant_task_synonyms">
+        <item>New task</item><item>Send a task</item><item>Ask Hermes</item>
+    </string-array>
+</resources>

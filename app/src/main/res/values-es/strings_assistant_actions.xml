@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_task_shortcut">Enviar tarea a Hermes</string>
+    <string name="assistant_invalid_link">Este enlace del asistente no es compatible.</string>
+    <string name="assistant_invalid_recipient">Esta app solo puede enviar tareas a Hermes o AllFather.</string>
+    <string name="assistant_invalid_task">La tarea es demasiado larga o contiene caracteres de control no compatibles.</string>
+    <string name="assistant_request_busy">Ya hay una solicitud del asistente pendiente. Desbloquea la app y complétala primero.</string>
+    <string name="assistant_dashboard_changed">Esta solicitud del asistente ya no es válida. Vuelve a solicitarla.</string>
+    <string name="assistant_review_task">Revisa la tarea y pulsa Enviar para enviarla a Hermes.</string>
+    <string name="assistant_voice_busy">Ya hay una conversación de voz activa en el teléfono o reloj.</string>
+    <string name="assistant_confirm_voice_title">¿Iniciar conversación de voz en vivo?</string>
+    <string name="assistant_confirm_voice_message">Una app externa abrió AllFather y solicitó una sesión de voz. El micrófono empezará solo después de que confirmes.</string>
+    <string name="assistant_confirm_voice_action">Iniciar voz</string>
+    <string name="assistant_confirm_voice_cancel">Cancelar</string>
+    <string-array name="assistant_new_chat_synonyms">
+        <item>Nuevo chat</item><item>Nuevo chat de texto</item>
+    </string-array>
+    <string-array name="assistant_conversation_synonyms">
+        <item>Nueva conversación</item><item>Diálogo de voz</item><item>Hablar con Hermes</item>
+    </string-array>
+    <string-array name="assistant_task_synonyms">
+        <item>Nueva tarea</item><item>Enviar una tarea</item><item>Preguntar a Hermes</item>
+    </string-array>
+</resources>
