@@ -128,6 +128,7 @@ class AppGraph(private val context: Context) {
     /** The Plugins page and the host plugin views it hosts; each view keeps its own state here. */
     val plugins by lazy { app.hermesandroid.plugins.PluginsState(this) }
     val wiki by lazy { app.hermesandroid.wiki.WikiState(this) }
+    val evolution by lazy { app.hermesandroid.evolution.EvolutionState(this) }
     val bots by lazy { app.hermesandroid.bots.BotsState(this, context) }
     val hostConfig by lazy { app.hermesandroid.settings.HostConfig(this) }
     val capabilities by lazy { app.hermesandroid.settings.CapabilitiesState(this) }

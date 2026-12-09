@@ -77,6 +77,7 @@ class PluginsState(private val graph: AppGraph) {
         /** The page's registry. A new plugin view is one entry here plus one branch in PluginsScreen. */
         val VIEWS = listOf(
             PluginView("wiki", AF.Brain, R.string.wiki_title, R.string.plugins_wiki_desc, "/api/plugins/memory-wiki/subjects?limit=1"),
+            PluginView("evolution", AF.Sparkles, R.string.evolution_title, R.string.plugins_evolution_desc, "/api/plugins/hermes-atlas-evolution/snapshot?days=1"),
         )
     }
 }

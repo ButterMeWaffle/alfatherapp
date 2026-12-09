@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Evolution panel (host plugin /api/plugins/hermes-atlas-evolution, read-only): EvolutionState, EvolutionScreen. -->
+<resources>
+    <string name="evolution_title">Evolution</string>
+    <string name="evolutionstate_load_failed">Couldn\'t load the panel</string>
+    <string name="evolutionscreen_no_plugin">This Hermes doesn\'t have the Evolution plugin turned on.</string>
+    <string name="evolutionscreen_days">Last %1$d days</string>
+    <string name="evolutionscreen_generated">Generated %1$s</string>
+    <string name="evolutionscreen_waiting">Waiting</string>
+    <string name="evolutionscreen_no_pending">Nothing is waiting for a decision.</string>
+    <string name="evolutionscreen_automatic">Automatic</string>
+    <string name="evolutionscreen_history">History</string>
+    <string name="evolutionscreen_report">Report</string>
+    <string name="evolutionscreen_status">Status</string>
+    <string name="evolutionscreen_health">Health</string>
+    <string name="evolutionscreen_none">None yet</string>
+</resources>

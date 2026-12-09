@@ -43,6 +43,7 @@ fun PluginsScreen(graph: AppGraph, bottomInset: Dp, onBack: () -> Unit) {
     val s = graph.plugins
     when (s.open) {
         "wiki" -> app.hermesandroid.wiki.WikiScreen(graph, bottomInset, onBack = { s.open = null })
+        "evolution" -> app.hermesandroid.evolution.EvolutionScreen(graph, bottomInset, onBack = { s.open = null })
         else -> PluginList(s, bottomInset, onBack)
     }
 }
