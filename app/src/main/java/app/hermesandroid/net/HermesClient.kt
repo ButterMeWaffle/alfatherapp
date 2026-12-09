@@ -250,18 +250,21 @@ class HermesClient(private val store: Store, private val scope: CoroutineScope) 
         }
     }
 
-    /** One REST call. A 401 means the session died: sign in again with the saved password and retry once. */
-    suspend fun rest(method: String, path: String, body: JsonObject? = null, reauth: Boolean = true, timeoutSec: Long = 30): JsonElement {
+    /** One REST call. A 401 means the session died: sign in again with the saved password and retry once.
+     * `headers` are extra request headers for this call only (a plugin's protocol header, say); the retry keeps them. */
+    suspend fun rest(method: String, path: String, body: JsonObject? = null, reauth: Boolean = true, timeoutSec: Long = 30, headers: Map<String, String> = emptyMap()): JsonElement {
         // Parsed here too: callers run on the main thread, and a history or a data-URL reply is megabytes of JSON.
         val (code, parsed) = withContext(Dispatchers.IO) {
             val reqBody = body?.toString()?.toRequestBody(jsonType) ?: if (method == "POST") ByteArray(0).toRequestBody(null) else null
             val client = if (timeoutSec == 30L) http else http.newBuilder().readTimeout(timeoutSec, TimeUnit.SECONDS).build()
-            client.newCall(Request.Builder().url(base + path).method(method, reqBody).build()).execute().use { it.code to it.body.string() }
+            val builder = Request.Builder().url(base + path).method(method, reqBody)
+            headers.forEach { (name, value) -> builder.header(name, value) }
+            client.newCall(builder.build()).execute().use { it.code to it.body.string() }
                 .let { (code, text) -> code to runCatching { json.parseToJsonElement(text) }.getOrNull() }
         }
         if (code == 401 && reauth) {
             if (store.oauthTokens.isNotEmpty()) refreshOAuth() else passwordLogin()
-            return rest(method, path, body, reauth = false, timeoutSec = timeoutSec)
+            return rest(method, path, body, reauth = false, timeoutSec = timeoutSec, headers = headers)
         }
         if (code !in 200..299) {
             throw HttpError(code, parsed.obj()?.str("detail") ?: tr(R.string.hermesclient_server_error, code), parsed.obj()?.str("code"))
