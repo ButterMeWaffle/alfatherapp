@@ -1,6 +1,7 @@
 package app.hermesandroid.evolution
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -11,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -36,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import app.hermesandroid.AppGraph
 import app.hermesandroid.R
 import app.hermesandroid.chat.AfMarkdown
-import app.hermesandroid.tasks.Segmented
 import app.hermesandroid.tr
 import app.hermesandroid.trPlural
 import app.hermesandroid.ui.components.EmptyState
@@ -68,8 +70,18 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** The Evolution screen's tabs: the landing, the two decision queues, the record, the knobs. */
-private enum class EvoTab { Overview, Waiting, Proposals, History, Settings }
+/** The Evolution screen's tabs: the landing, the two decision queues, the record, the fleet, the knobs. */
+private enum class EvoTab { Overview, Waiting, Proposals, History, Fleet, Settings }
+
+/** Each tab's label, for the scrollable chip bar. */
+private fun EvoTab.label(): Int = when (this) {
+    EvoTab.Overview -> R.string.evolutionscreen_tab_overview
+    EvoTab.Waiting -> R.string.evolutionscreen_waiting
+    EvoTab.Proposals -> R.string.evolutionscreen_proposals
+    EvoTab.History -> R.string.evolutionscreen_history
+    EvoTab.Fleet -> R.string.evolutionscreen_tab_fleet
+    EvoTab.Settings -> R.string.evolutionscreen_settings
+}
 
 /**
  * The Evolution panel over the chat: what the plugin learned, what waits for a decision, the open
@@ -78,10 +90,11 @@ private enum class EvoTab { Overview, Waiting, Proposals, History, Settings }
  * the snapshot is read again after each one. Buttons stay inert while can_decide is false — one
  * line says why — and while a request is in flight.
  *
- * The snapshot is presented as tabs — Overview, Waiting, Proposals, History, Settings — so the
+ * The snapshot is presented as tabs — Overview, Waiting, Proposals, History, Fleet, Settings — so the
  * panel reads as a place with sections instead of one long stream. Every tab opens with a
  * plain-language line saying what it is; the run-this command and the read-only reason stay above
- * the tabs, where no single tab can bury them.
+ * the tabs, where no single tab can bury them. The Fleet tab (0.14) reads /fleet when it opens, like
+ * the web panel, and carries the Auto-for-every-profile switch behind the same can_decide gate.
  */
 @Composable
 fun EvolutionScreen(graph: AppGraph, bottomInset: Dp, onBack: () -> Unit) {
@@ -144,18 +157,17 @@ fun EvolutionScreen(graph: AppGraph, bottomInset: Dp, onBack: () -> Unit) {
                     }
                 }
             }
-            Segmented(
-                listOf(
-                    stringResource(R.string.evolutionscreen_tab_overview),
-                    stringResource(R.string.evolutionscreen_waiting),
-                    stringResource(R.string.evolutionscreen_proposals),
-                    stringResource(R.string.evolutionscreen_history),
-                    stringResource(R.string.evolutionscreen_settings),
-                ),
-                tab.ordinal,
-                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-            ) { i -> tab = EvoTab.entries[i] }
-            Refreshable({ s.load().join() }) {
+            // Six tabs do not fit a weighted Segmented bar on a phone without wrapping, so the chip
+            // row scrolls — the same Pill language the settings choices use.
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EvoTab.entries.forEach { t ->
+                    Pill(stringResource(t.label()), selected = t == tab, onClick = { tab = t })
+                }
+            }
+            Refreshable({ s.load().join(); if (tab == EvoTab.Fleet) s.loadFleet().join() }) {
                 Column(Modifier.fillMaxSize()) {
                     s.error?.let { err -> ErrorState(err) { s.load() } }
                     if (snap == null) {
@@ -166,6 +178,7 @@ fun EvolutionScreen(graph: AppGraph, bottomInset: Dp, onBack: () -> Unit) {
                             EvoTab.Waiting -> WaitingList(s, snap, bottomInset)
                             EvoTab.Proposals -> ProposalsList(s, snap, bottomInset)
                             EvoTab.History -> HistoryList(s, snap, bottomInset)
+                            EvoTab.Fleet -> FleetList(s, snap, bottomInset)
                             EvoTab.Settings -> SettingsList(graph, s, snap, bottomInset, form) { key, value ->
                                 form = JsonObject(form.toMutableMap().apply { put(key, value) })
                             }
@@ -190,6 +203,18 @@ private fun OverviewList(snap: EvoSnapshot, bottomInset: Dp, onJump: (EvoTab) ->
             Text(stringResource(R.string.evolutionscreen_intro), style = CType.callout, color = c.text, modifier = Modifier.fillMaxWidth())
         }
         row("stats") { StatsCard(snap, onJump) }
+        // 0.14: what the last Hermes update left behind — the panel shows the same notice on Overview.
+        snap.fleetAlertMd?.takeIf { it.isNotBlank() }?.let { md ->
+            row("fleet-alert") {
+                Column(
+                    Modifier.fillMaxWidth().settingsCard(Radii.md).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(stringResource(R.string.evolutionscreen_fleet_alert), style = CType.subheadline.semibold(), color = c.attention)
+                    SelectionContainer { AfMarkdown(md, 0.9f) }
+                }
+            }
+        }
         // The plugin's own markdown, rendered and selectable, each under what it says.
         snap.reportMd?.takeIf { it.isNotBlank() }?.let { md ->
             row("h-report") { SectionHead(stringResource(R.string.evolutionscreen_report), stringResource(R.string.evolutionscreen_report_hint)) }
@@ -283,7 +308,81 @@ private fun HistoryList(s: EvolutionState, snap: EvoSnapshot, bottomInset: Dp) {
     }
 }
 
-/** (5) Settings: the plugin's own knobs, editable where the panel allows it. */
+/** (5) Fleet (0.14): every profile of this Hermes at once — versions, modes, the gateway, the drift —
+ * and the Auto-for-every-profile switch. Read when the tab opens, like the panel; the switch posts one
+ * fleet_auto decision behind a confirm, then reads the view again. */
+@Composable
+private fun FleetList(s: EvolutionState, snap: EvoSnapshot, bottomInset: Dp) {
+    val c = C.colors
+    // null = no dialog; otherwise the Auto state the owner confirmed.
+    var confirmAuto by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) { s.loadFleet() }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = bottomInset + 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        row("fleet-hint") { Hint(stringResource(R.string.evolutionscreen_fleet_hint)) }
+        when {
+            s.fleetMissing -> row("fleet-missing") {
+                EmptyState(AF.Server, stringResource(R.string.evolutionscreen_fleet_missing), Modifier.fillMaxWidth())
+            }
+            s.fleetError != null -> row("fleet-error") { ErrorState(s.fleetError!!) { s.loadFleet() } }
+            s.fleetLoading && s.fleet == null -> row("fleet-loading") { Skeleton() }
+            else -> {
+                val fleet = s.fleet
+                if (fleet != null) {
+                    row("fleet-auto") {
+                        Column(
+                            Modifier.fillMaxWidth().settingsCard(Radii.md).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(stringResource(R.string.evolutionscreen_fleet_auto_title), style = CType.subheadline.semibold(), color = c.text)
+                            if (snap.canDecide) {
+                                TextButton(
+                                    onClick = { confirmAuto = !fleet.autoOn },
+                                    enabled = !s.working,
+                                ) {
+                                    Text(
+                                        stringResource(if (fleet.autoOn) R.string.evolutionscreen_fleet_turn_off else R.string.evolutionscreen_fleet_turn_on),
+                                        color = c.accent,
+                                    )
+                                }
+                            } else {
+                                Text(stringResource(R.string.evolutionscreen_fleet_readonly), style = CType.footnote, color = c.secondary)
+                            }
+                        }
+                    }
+                    // The plugin's own markdown, each under what it says: the Auto state and limits,
+                    // then the whole fleet — profiles, gateway, drift, warnings.
+                    fleet.autoMd?.takeIf { it.isNotBlank() }?.let { md ->
+                        row("fleet-auto-md") { SelectionContainer { AfMarkdown(md, 0.9f) } }
+                    }
+                    fleet.fleetMd?.takeIf { it.isNotBlank() }?.let { md ->
+                        row("fleet-md") { SelectionContainer { AfMarkdown(md, 0.9f) } }
+                    }
+                }
+            }
+        }
+    }
+    confirmAuto?.let { wanted ->
+        AlertDialog(
+            onDismissRequest = { confirmAuto = null },
+            title = { Text(stringResource(R.string.evolutionscreen_fleet_auto_title)) },
+            text = { Text(stringResource(if (wanted) R.string.evolutionscreen_fleet_confirm_on else R.string.evolutionscreen_fleet_confirm_off)) },
+            confirmButton = {
+                TextButton(onClick = { confirmAuto = null; s.decideFleetAuto(wanted) }) {
+                    Text(stringResource(R.string.evolutionscreen_fleet_go), color = c.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmAuto = null }) { Text(stringResource(R.string.evolutionscreen_fleet_cancel)) }
+            },
+        )
+    }
+}
+
+/** (6) Settings: the plugin's own knobs, editable where the panel allows it. */
 @Composable
 private fun SettingsList(graph: AppGraph, s: EvolutionState, snap: EvoSnapshot, bottomInset: Dp, form: JsonObject, onEdit: (String, JsonElement) -> Unit) {
     val c = C.colors

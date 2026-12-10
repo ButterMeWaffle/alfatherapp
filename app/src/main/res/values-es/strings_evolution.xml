@@ -132,4 +132,19 @@
     <string name="evolutionscreen_report_hint">Un resumen de los últimos días: qué hizo el agente, a qué concluyeron las rondas de aprendizaje y qué dicen los números.</string>
     <string name="evolutionscreen_status_hint">El estado actual del plugin: versión, perfil, la actividad de hoy y la última ronda de aprendizaje.</string>
     <string name="evolutionscreen_health_hint">Cosas que necesitan atención ahora mismo, si las hay.</string>
+    <!-- 0.14 Fleet: la pestaña, el aviso de Resumen y el interruptor de Auto para todos los perfiles. -->
+    <string name="evolutionscreen_tab_fleet">Flota</string>
+    <string name="evolutionscreen_fleet_hint">Todos los perfiles de este Hermes en una vista: versiones, modos, el gateway y lo que dejó la última actualización.</string>
+    <string name="evolutionscreen_fleet_alert">Tras la actualización y en los registros de Hermes</string>
+    <string name="evolutionscreen_fleet_auto_title">Auto para todos los perfiles</string>
+    <string name="evolutionscreen_fleet_turn_on">Activar Auto en todos los perfiles</string>
+    <string name="evolutionscreen_fleet_turn_off">Desactivarlo y devolver cada perfil a su estado anterior</string>
+    <string name="evolutionscreen_fleet_readonly">Cambiar el Auto para todos los perfiles requiere tu inicio de sesión del dashboard, o la terminal: hermes evolution fleet auto on|off</string>
+    <string name="evolutionscreen_fleet_missing">Esta pestaña necesita que el dashboard cargue la versión actual de Atlas Evolution: reinicia el dashboard de Hermes. Mientras tanto: hermes evolution fleet</string>
+    <string name="evolutionscreen_fleet_confirm_on">Modo Auto en todos los perfiles con Atlas Evolution activado, mediante hermes config set (cada cambio se puede deshacer). ¿Continúo?</string>
+    <string name="evolutionscreen_fleet_confirm_off">Cada perfil vuelve a los ajustes que tenía antes del Auto general. ¿Continúo?</string>
+    <string name="evolutionscreen_fleet_go">Sí, continúa</string>
+    <string name="evolutionscreen_fleet_cancel">Cancelar</string>
+    <string name="evolutionstate_fleet_done_on">El Auto está activado en todos los perfiles.</string>
+    <string name="evolutionstate_fleet_done_off">Todos los perfiles volvieron a como estaban.</string>
 </resources>

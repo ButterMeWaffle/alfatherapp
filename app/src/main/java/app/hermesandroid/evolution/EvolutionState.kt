@@ -79,6 +79,16 @@ data class EvoSettings(
     val problems: List<String>,
 )
 
+/** 0.14's fleet view: every profile of this Hermes, the gateway and the Auto-for-every-profile state. */
+data class EvoFleet(
+    val profile: String?,
+    val generated: Long?,
+    val autoOn: Boolean,
+    val autoAt: Long?,
+    val fleetMd: String?,
+    val autoMd: String?,
+)
+
 data class EvoSnapshot(
     val profile: String?,
     val version: String?,
@@ -96,6 +106,8 @@ data class EvoSnapshot(
     val decideReason: String?,
     val proposals: List<EvoProposal>,
     val settings: EvoSettings?,
+    /** 0.14: what the last Hermes update left behind, in a few lines — the panel shows it on Overview. */
+    val fleetAlertMd: String?,
 )
 
 class EvolutionState(private val graph: AppGraph) {
@@ -118,6 +130,18 @@ class EvolutionState(private val graph: AppGraph) {
     var working by mutableStateOf(false)
         private set
 
+    /** 0.14's fleet view: every profile of this Hermes, the gateway, and the Auto-for-every-profile state. */
+    var fleet by mutableStateOf<EvoFleet?>(null)
+        private set
+    /** True until the fleet answer: a skeleton in the Fleet tab, not an error. */
+    var fleetLoading by mutableStateOf(false)
+        private set
+    var fleetError by mutableStateOf<String?>(null)
+        private set
+    /** /fleet answered 404: the dashboard still runs the older plugin — the panel says "restart it". */
+    var fleetMissing by mutableStateOf(false)
+        private set
+
     /** A command the owner has to run in the terminal (a decision's `run_this`): the panel keeps it on
      * screen with Copy until dismissed; here one at a time — the newest replaces an older one. */
     var runCommand by mutableStateOf<String?>(null)
@@ -137,6 +161,60 @@ class EvolutionState(private val graph: AppGraph) {
         val target = decideTarget
         return if (target != null) path + "&profile=current&target=" + URLEncoder.encode(target, "UTF-8")
         else client.withProfile(path)
+    }
+
+    /** The fleet view's URL: the same scope() the panel applies — read through the dashboard's own
+     * process when the profile on screen is not the one the dashboard runs. */
+    private fun fleetUrl(): String {
+        val path = "/api/plugins/hermes-atlas-evolution/fleet?lang="
+        val target = decideTarget
+        return if (target != null) path + "&profile=current&target=" + URLEncoder.encode(target, "UTF-8")
+        else client.withProfile(path)
+    }
+
+    /** The fleet view, read when its tab opens (the panel reads it on open, not with the snapshot).
+     * A 404 means the dashboard still runs the older plugin: say "restart it", like the panel does. */
+    fun loadFleet() = graph.scope.launch {
+        fleetLoading = true
+        try {
+            val r = client.rest("GET", fleetUrl()).obj()
+            if (r == null) {
+                fleetError = tr(R.string.evolutionstate_load_failed)
+            } else {
+                val auto = r["auto"].obj()
+                fleet = EvoFleet(
+                    r.str("profile"),
+                    epochMs(r.num("generated")),
+                    auto?.bool("on") == true,
+                    epochMs(auto?.num("at")),
+                    r.str("fleet_md"),
+                    r.str("auto_md"),
+                )
+                fleetError = null
+                fleetMissing = false
+            }
+        } catch (e: Exception) {
+            if (e is HttpError && e.code == 404) {
+                fleetMissing = true
+                fleet = null
+            } else {
+                fleetError = e.message ?: tr(R.string.evolutionstate_load_failed)
+            }
+        } finally {
+            fleetLoading = false
+        }
+    }
+
+    /** 0.14's Auto-for-every-profile switch: one fleet_auto decision — the same send() the panel uses,
+     * then the fleet view is read again so the switch reflects what happened. */
+    fun decideFleetAuto(on: Boolean) {
+        decide(buildJsonObject {
+            put("kind", "fleet_auto")
+            put("on", on)
+        }) {
+            graph.notify(tr(if (on) R.string.evolutionstate_fleet_done_on else R.string.evolutionstate_fleet_done_off))
+            loadFleet()
+        }
     }
 
     fun load() = graph.scope.launch {
@@ -439,5 +517,7 @@ private fun snapshotOf(o: JsonObject): EvoSnapshot {
                 (st["problems"] as? JsonArray).orEmpty().mapNotNull { it.asText() },
             )
         },
+        // Absent on the older plugin: the Overview card simply does not show.
+        o.str("fleet_alert_md"),
     )
 }

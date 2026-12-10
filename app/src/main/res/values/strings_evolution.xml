@@ -132,4 +132,19 @@
     <string name="evolutionscreen_report_hint">A digest of the last days: what the agent did, what the learning passes concluded, and what the numbers say.</string>
     <string name="evolutionscreen_status_hint">The plugin\'s current state: version, profile, today\'s activity, and the last learning pass.</string>
     <string name="evolutionscreen_health_hint">Things that need attention right now, if anything.</string>
+    <!-- 0.14 Fleet: the tab, the Overview alert, and the Auto-for-every-profile switch. -->
+    <string name="evolutionscreen_tab_fleet">Fleet</string>
+    <string name="evolutionscreen_fleet_hint">Every profile of this Hermes in one view: versions, modes, the gateway and what the last update left behind.</string>
+    <string name="evolutionscreen_fleet_alert">After the update and in Hermes\' logs</string>
+    <string name="evolutionscreen_fleet_auto_title">Auto for every profile</string>
+    <string name="evolutionscreen_fleet_turn_on">Turn Auto on in every profile</string>
+    <string name="evolutionscreen_fleet_turn_off">Turn it off and put every profile back</string>
+    <string name="evolutionscreen_fleet_readonly">Switching Auto for every profile needs your dashboard login, or the terminal: hermes evolution fleet auto on|off</string>
+    <string name="evolutionscreen_fleet_missing">This tab needs the dashboard to load the current Atlas Evolution: restart the Hermes dashboard. Meanwhile: hermes evolution fleet</string>
+    <string name="evolutionscreen_fleet_confirm_on">Auto mode in every profile with Atlas Evolution on, through hermes config set (each change can be undone). Go ahead?</string>
+    <string name="evolutionscreen_fleet_confirm_off">Every profile back to the settings it had before Auto for all. Go ahead?</string>
+    <string name="evolutionscreen_fleet_go">Yes, go ahead</string>
+    <string name="evolutionscreen_fleet_cancel">Cancel</string>
+    <string name="evolutionstate_fleet_done_on">Auto is on in every profile.</string>
+    <string name="evolutionstate_fleet_done_off">Every profile is back as it was.</string>
 </resources>
