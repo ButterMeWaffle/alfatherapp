@@ -239,6 +239,7 @@
     <!-- chat/Markdown.kt -->
     <string name="markdown_unavailable">Not available (max. 16 MB)</string>
     <string name="markdown_loading_preview">Loading preview…</string>
+    <string name="markdown_image_open">Open full image: %1$s</string>
 
     <!-- chat/QuickChat.kt -->
     <string name="quickchat_not_signed_in">The phone app isn\'t signed in.</string>
