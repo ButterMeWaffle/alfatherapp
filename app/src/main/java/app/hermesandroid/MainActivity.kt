@@ -47,9 +47,12 @@ import app.hermesandroid.sessions.ProjectsScreen
 import app.hermesandroid.sessions.Sidebar
 import app.hermesandroid.ui.theme.frosted
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,22 +74,85 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import app.hermesandroid.ui.theme.Motion
 import app.hermesandroid.ui.icons.AF
+import app.hermesandroid.launcher.AssistantRequest
+import app.hermesandroid.launcher.AssistantIntentResult
+import app.hermesandroid.launcher.parseAssistantIntent
+import app.hermesandroid.launcher.acceptAssistantIntent
+import app.hermesandroid.launcher.confirmAssistantVoiceRequest
+import app.hermesandroid.launcher.requestAssistantVoiceConfirmation
+internal fun shouldLockAfterBackground(biometricLock: Boolean, stoppedAt: Long, now: Long): Boolean =
+    biometricLock && stoppedAt > 0 && now - stoppedAt > 5 * 60_000
 
 // FragmentActivity: BiometricPrompt needs one.
 class MainActivity : FragmentActivity() {
     private var stoppedAt = 0L
+    private var assistantForCar by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        assistantForCar = savedInstanceState?.getBoolean("assistant_for_car") == true
         if (savedInstanceState == null) handleLink(intent)
         val graph = graph
         setContent {
             AfTheme {
-                if (graph.locked && graph.store.biometricLock) LockScreen(::authenticate) else Root(graph)
+                LaunchedEffect(graph.signedIn, graph.locked, graph.pendingAssistantRequest, graph.carAssistantLauncher) {
+                    val pending = graph.pendingAssistantRequest ?: return@LaunchedEffect
+                    if (!graph.signedIn || graph.locked || graph.carAssistantLauncher != null) return@LaunchedEffect
+                    graph.pendingAssistantRequest = null
+                    if (pending.dashboard != null && pending.dashboard != graph.activeDashboard) {
+                        graph.notify(getString(R.string.assistant_dashboard_changed))
+                        return@LaunchedEffect
+                    }
+                    if (graph.liveCall.active && (pending.request == AssistantRequest.Conversation || graph.profile != "default")) {
+                        graph.notify(getString(R.string.assistant_voice_busy))
+                        return@LaunchedEffect
+                    }
+                    graph.switchProfile("default")
+                    graph.bots.closeRoom()
+                    when (val request = pending.request) {
+                        AssistantRequest.NewChat -> { graph.showCall = false; graph.chat.openNew() }
+                        AssistantRequest.Conversation -> {
+                            requestAssistantVoiceConfirmation(graph, graph.activeDashboard)
+                        }
+                        is AssistantRequest.Task -> {
+                            graph.showCall = false
+                            graph.chat.openNew()
+                            graph.chat.draft = request.text
+                            graph.chat.literalDraft = true
+                            graph.notify(getString(R.string.assistant_review_task))
+                        }
+                    }
+                }
+                if (assistantForCar && graph.carAssistantLauncher != null && graph.signedIn && !graph.locked) {
+                    LaunchedEffect(Unit) { finish() }
+                } else if (graph.locked && graph.store.biometricLock) LockScreen(::authenticate) else Root(graph)
+                graph.pendingAssistantVoiceConfirmation?.let {
+                    AlertDialog(
+                        onDismissRequest = { graph.pendingAssistantVoiceConfirmation = null },
+                        title = { Text(stringResource(R.string.assistant_confirm_voice_title)) },
+                        text = { Text(stringResource(R.string.assistant_confirm_voice_message)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                graph.pendingAssistantVoiceDashboard = confirmAssistantVoiceRequest(graph) ?: return@TextButton
+                                talk()
+                            }) { Text(stringResource(R.string.assistant_confirm_voice_action)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { graph.pendingAssistantVoiceConfirmation = null }) {
+                                Text(stringResource(R.string.assistant_confirm_voice_cancel))
+                            }
+                        },
+                    )
+                }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("assistant_for_car", assistantForCar)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onStop() {
@@ -106,7 +172,7 @@ class MainActivity : FragmentActivity() {
         graph.location.onAppOpen()
         graph.health.sync("foreground")
         // Lock again after five minutes away.
-        if (stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt > 5 * 60_000) graph.locked = true
+        if (shouldLockAfterBackground(graph.store.biometricLock, stoppedAt, SystemClock.elapsedRealtime())) graph.locked = true
     }
 
     private fun authenticate() {
@@ -123,23 +189,53 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleLink(intent)
     }
 
     /** allfather:// (or conduit://, hermes://) connect?url=…&username=…&password=…. Only prefills a new dashboard. */
     private val micPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) talk() else graph.notify(getString(R.string.mainactivity_mic_needed, app.hermesandroid.ui.shell.defaultProfileTitle))
+        if (ok) talk() else {
+            graph.pendingAssistantVoiceDashboard = null
+            graph.notify(getString(R.string.mainactivity_mic_needed, app.hermesandroid.ui.shell.defaultProfileTitle))
+        }
     }
 
     /** "Talk" from a shortcut, the widget or the tile: a Gemini Live call once the mic is allowed. */
     private fun talk() {
+        val dashboard = graph.pendingAssistantVoiceDashboard
+        val guard: (() -> Boolean)? = dashboard?.let { {
+            graph.signedIn && !graph.locked && graph.activeDashboard == it &&
+                graph.profile == "default" && graph.carAssistantLauncher == null
+        } }
+        if (guard != null && !guard()) {
+            graph.pendingAssistantVoiceDashboard = null
+            graph.notify(getString(R.string.assistant_dashboard_changed))
+            return
+        }
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             micPermission.launch(android.Manifest.permission.RECORD_AUDIO); return
         }
-        graph.talkWhenReady { graph.notify(it) }
+        graph.pendingAssistantVoiceDashboard = null
+        graph.talkWhenReady(guard = guard) { graph.notify(it) }
     }
 
     private fun handleLink(intent: Intent?) {
+        assistantForCar = false
+        val assistant = parseAssistantIntent(intent)
+        if (assistant != AssistantIntentResult.Unrelated) {
+            intent?.data = null
+            acceptAssistantIntent(graph, assistant)
+            if (assistant is AssistantIntentResult.Valid) {
+                try {
+                    graph.carAssistantLauncher?.let { it(); assistantForCar = true }
+                } catch (e: Exception) {
+                    assistantForCar = false
+                    graph.notify(getString(R.string.assistant_car_open_failed))
+                }
+            }
+            return
+        }
         when (intent?.getStringExtra(app.hermesandroid.launcher.EXTRA_LAUNCH)) {
             app.hermesandroid.launcher.LAUNCH_NEW_CHAT -> {
                 intent.removeExtra(app.hermesandroid.launcher.EXTRA_LAUNCH)
@@ -214,6 +310,7 @@ private fun Root(graph: AppGraph) {
     // targetValue: the keyboard goes as the sidebar starts opening, not after (isOpen flips only once it has settled).
     var composer by remember { mutableStateOf(0.dp) }
     val covered = graph.page != null || drawer.targetValue == DrawerValue.Open || graph.bots.room != null || graph.showCall
+    LaunchedEffect(chat.opened) { drawer.close() }
     LaunchedEffect(covered) { if (covered) focus.clearFocus() }
     // Back with the keyboard up closes the keyboard first. Android hands back to the newest handler, and the chat's
     // or a page's (registered after the keyboard's) used to win: the chat reset or the page closed under the keyboard.

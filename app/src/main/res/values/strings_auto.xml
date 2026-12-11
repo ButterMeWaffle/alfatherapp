@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="car_title">Hermes</string>
+    <string name="car_send">Send message</string>
+    <string name="car_new_chat">New conversation</string>
+    <string name="car_dialog">Start dialogue</string>
+    <string name="car_end_dialog">End dialogue</string>
+    <string name="car_dialog_active">Dialogue active</string>
+    <string name="car_dialog_starting">Starting dialogue</string>
+    <string name="car_title_with_status">%1$s · %2$s</string>
+    <string name="car_dialog_busy">A voice conversation is already active on the phone or watch.</string>
+    <string name="car_background">Active background actions</string>
+    <string name="car_actions">Actions</string>
+    <string name="car_sessions">──── ◇ Conversations ◇ ────</string>
+    <plurals name="car_active_count">
+        <item quantity="one">%1$d active</item>
+        <item quantity="other">%1$d active</item>
+    </plurals>
+    <string name="car_no_actions">No active background actions</string>
+    <string name="car_no_chats">No conversations yet. Send a message to Hermes.</string>
+    <string name="car_loading">Loading conversations</string>
+    <string name="car_no_reply">No Hermes answer yet</string>
+    <string name="car_working">Hermes is working</string>
+    <string name="car_older_messages">Older messages</string>
+    <string name="car_new_answer">New answer</string>
+    <string name="car_full_reply">Full answer</string>
+    <string name="car_full_reply_hint">Full text is available while parked.</string>
+    <string name="car_reply_truncated">This answer is too long for the car. Open the full answer on your phone.</string>
+    <string name="car_message_hint">Message Hermes</string>
+    <string name="car_confirm_send">Send this message to Hermes?</string>
+    <string name="car_sending">Sending message</string>
+    <string name="car_retry">Refresh</string>
+    <string name="car_phone_required">Sign in and unlock AllFather on your phone.</string>
+    <string name="car_load_failed">Couldn\'t load the conversation: %1$s</string>
+    <string name="car_send_failed">Couldn\'t confirm delivery: %1$s. Check the phone chat before sending again.</string>
+    <string name="car_audio_focus">Audio is unavailable. Try again after the other audio finishes.</string>
+    <string name="car_mic_closed">The car microphone was closed.</string>
+    <string name="car_audio_failed">Dialogue audio stopped: %1$s</string>
+    <string name="car_audio_too_large">Audio data is too large or the playback buffer is full. Restart the dialogue.</string>
+</resources>

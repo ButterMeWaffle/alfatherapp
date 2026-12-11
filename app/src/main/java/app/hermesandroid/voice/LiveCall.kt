@@ -230,7 +230,11 @@ class LiveCall(private val graph: AppGraph, private val context: Context) {
         state = State.Connecting
         // From the watch the phone is usually in a pocket with the app closed: Android may refuse a background
         // foreground service, and the call then lives as long as the watch's channel keeps the process up.
-        runCatching { LiveCallService.start(context, watch = remote != null) }.onFailure { android.util.Log.w("LiveCall", "foreground service: ${it.message}") }
+        runCatching { LiveCallService.start(context, watch = remote != null && !remote.fromCar, car = remote?.fromCar == true) }
+            .onFailure {
+                if (remote?.fromCar == true) { fail(tr(R.string.livecall_start_failed, it.message.orEmpty())); return }
+                android.util.Log.w("LiveCall", "foreground service: ${it.message}")
+            }
         graph.location.onCall()
         graph.scope.launch {
             try {
@@ -444,6 +448,7 @@ class LiveCall(private val graph: AppGraph, private val context: Context) {
         if (from === handoff) {
             // The GoAway handoff's connection is set up: it takes over, and the old one goes.
             graph.scope.launch {
+                if (!active || from !== handoff) return@launch
                 m.handle?.let { handle = it }
                 if (m.setupComplete && from === handoff) {
                     val old = socket
@@ -467,6 +472,7 @@ class LiveCall(private val graph: AppGraph, private val context: Context) {
             if (r != null) r.play(pcm) else speech?.let { unplayed.incrementAndGet(); if (it.trySend(pcm).isFailure) unplayed.decrementAndGet() }
         }
         graph.scope.launch {
+            if (!active || from !== socket) return@launch
             m.handle?.let { handle = it }
             if (m.setupComplete) {
                 ready = true; reconnects = 0
@@ -591,7 +597,7 @@ class LiveCall(private val graph: AppGraph, private val context: Context) {
 
     /** Until the queued speech has reached the AudioTrack (at most 30 s, in case playback is stuck). */
     private suspend fun untilPlayed() {
-        kotlinx.coroutines.withTimeoutOrNull(30_000) { while (unplayed.get() > 0) kotlinx.coroutines.delay(100) }
+        kotlinx.coroutines.withTimeoutOrNull(30_000) { while (unplayed.get() > 0 || (remote?.pendingAudio ?: 0) > 0) kotlinx.coroutines.delay(100) }
     }
 
     /** Two minutes with nobody talking (and no job running) ends the call. */
@@ -661,6 +667,8 @@ class LiveCall(private val graph: AppGraph, private val context: Context) {
 
 /** A call's microphone and speaker on another device: 16 kHz PCM in, 24 kHz PCM out (Gemini Live's formats). */
 interface RemoteAudio {
+    val fromCar: Boolean get() = false
+    val pendingAudio: Int get() = 0
     /** Starts delivering microphone chunks. */
     fun open(onMic: (ByteArray) -> Unit)
     fun play(pcm: ByteArray)

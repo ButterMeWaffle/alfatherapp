@@ -98,7 +98,9 @@ class ShareActivity : Activity() {
 fun publishChatShortcuts(context: Context, rows: List<SessionRow>, profile: String, dashboard: String?) {
     // Compared with the labels ChatsState.readablePreview gave those rows.
     val own = setOf(tr(R.string.chatsstate_from_watch), tr(R.string.chatsstate_from_assistant))
-    val recent = rows.filter { !it.archived && it.preview !in own }.take(3)
+    val staticCount = context.getSystemService(android.content.pm.ShortcutManager::class.java).manifestShortcuts.size
+    val limit = (ShortcutManagerCompat.getMaxShortcutCountPerActivity(context) - staticCount).coerceIn(0, 3)
+    val recent = rows.filter { !it.archived && it.preview !in own }.take(limit)
     recent.firstOrNull().let { app.hermesandroid.launcher.LauncherWidget.remember(context, it?.id, it?.title, profile, dashboard) }
     val icon = IconCompat.createWithResource(context, app.hermesandroid.R.mipmap.ic_launcher)
     val shortcuts = recent.mapIndexed { i, r ->
