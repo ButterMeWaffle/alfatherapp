@@ -370,6 +370,7 @@ private fun Root(graph: AppGraph) {
                                 Page.Projects -> ProjectsScreen(graph, onBack = back)
                                 Page.Pulse -> app.hermesandroid.settings.PulseScreen(graph, onBack = back) { id -> chat.open(id, "Pulse") }
                                 Page.Artifacts -> ArtifactsPage(graph, 0.dp, onBack = back) { id, title -> chat.open(id, title) }
+                                Page.Plugins -> app.hermesandroid.plugins.PluginsScreen(graph, bottomInset = 0.dp, onBack = back)
                                 null -> {}
                             }
                         }

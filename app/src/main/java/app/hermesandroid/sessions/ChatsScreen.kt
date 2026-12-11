@@ -179,6 +179,7 @@ fun Sidebar(graph: AppGraph, onClose: () -> Unit) {
                         NavRow(AF.Bots, "Bots") { go(Page.Bots) }
                         NavRow(AF.Folder, stringResource(R.string.chatsscreen_projects)) { go(Page.Projects) }
                         NavRow(AF.GridView, stringResource(R.string.chatsscreen_artifacts)) { go(Page.Artifacts) }
+                        NavRow(AF.Extension, stringResource(R.string.plugins_title)) { go(Page.Plugins) }
                         Divider(inset = 22.dp)
                     }
                 }

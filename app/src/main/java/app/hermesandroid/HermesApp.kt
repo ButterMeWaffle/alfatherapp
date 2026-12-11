@@ -49,7 +49,7 @@ fun tr(@StringRes id: Int, vararg args: Any): String = HermesApp.instance.getStr
 fun trPlural(@PluralsRes id: Int, n: Int, vararg args: Any): String = HermesApp.instance.resources.getQuantityString(id, n, *args)
 
 /** Screens pushed over the home chat from the sidebar. */
-enum class Page { Tasks, Bots, Settings, Projects, Artifacts, Pulse }
+enum class Page { Tasks, Bots, Settings, Projects, Artifacts, Pulse, Plugins }
 
 /**
  * One shared notice at the foot of the app (done, archived, couldn't…). [undo] puts things back; [commit] is what waits
@@ -125,6 +125,9 @@ class AppGraph(private val context: Context) {
     val chats by lazy { ChatsState(this, context) }
     val chat by lazy { ChatState(this, context) }
     val tasks by lazy { app.hermesandroid.tasks.TasksState(this) }
+    /** The Plugins page and the host plugin views it hosts; each view keeps its own state here. */
+    val plugins by lazy { app.hermesandroid.plugins.PluginsState(this) }
+    val wiki by lazy { app.hermesandroid.wiki.WikiState(this) }
     val bots by lazy { app.hermesandroid.bots.BotsState(this, context) }
     val hostConfig by lazy { app.hermesandroid.settings.HostConfig(this) }
     val capabilities by lazy { app.hermesandroid.settings.CapabilitiesState(this) }

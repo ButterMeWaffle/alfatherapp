@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Memory Wiki browser (host plugin /api/plugins/memory-wiki, read-only): WikiState, WikiScreen. -->
+<resources>
+    <string name="wiki_title">Memory Wiki</string>
+    <string name="wikiscreen_eyebrow">Memory</string>
+    <string name="wikistate_load_failed">Couldn\'t load the wiki</string>
+    <string name="wikistate_load_slow">The server is still indexing your history — the first load can take a minute. Try again shortly.</string>
+    <string name="wikistate_open_failed">Couldn\'t open it: %1$s</string>
+    <string name="wikiscreen_no_plugin">This Hermes doesn\'t have the Memory Wiki plugin turned on.</string>
+    <string name="wikiscreen_tab_subjects">Subjects</string>
+    <string name="wikiscreen_tab_days">Days</string>
+    <string name="wikiscreen_search_hint">Search subjects…</string>
+    <string name="wikiscreen_counts">%1$d sessions · %2$d messages</string>
+    <string name="wikiscreen_sessions">Sessions</string>
+    <string name="wikiscreen_snippets">Snippets</string>
+    <string name="wikiscreen_work_items">Work items</string>
+    <string name="wikiscreen_no_subjects">No subjects yet</string>
+    <string name="wikiscreen_no_match">No subjects match that search</string>
+    <string name="wikiscreen_no_days">No daily logs yet</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plugins page (the host plugin views it hosts): PluginsState, PluginsScreen. -->
+<resources>
+    <string name="plugins_title">Plugins</string>
+    <string name="plugins_eyebrow">Hermes</string>
+    <string name="plugins_wiki_desc">Explora lo que tus chats enseñaron al agente, por tema y por día</string>
+    <string name="plugins_evolution_desc">Lo que el panel de evolución aprendió, qué espera una decisión y qué se ejecutó automáticamente</string>
+    <string name="plugins_none_title">Ninguna vista de plugin aquí</string>
+    <string name="plugins_none_hint">Este Hermes no tiene activado ninguno de los plugins que muestra esta página. Activa uno — como el Wiki de memoria o Atlas Evolution — y vuelve a abrir esta página.</string>
+</resources>
