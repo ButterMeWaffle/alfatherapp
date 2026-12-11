@@ -19,11 +19,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -161,6 +165,8 @@ fun segments(text: String): List<Seg> {
 @Composable
 fun ReplyBody(text: String, scale: Float = 1f) {
     val parts = remember(text) { segments(text) }
+    // Every picture in this reply, in order: the full-screen viewer swipes between them.
+    val media = remember(parts) { parts.filterIsInstance<Seg.Media>().map { it.path } }
     // One selection container per reply, so a long press picks a word and drags across paragraphs, list items
     // and code fences: the renderer draws each block with BasicText, which only takes part in a selection when
     // a SelectionContainer hands it a registrar. The copy icons nearby only take the whole reply.
@@ -171,7 +177,7 @@ fun ReplyBody(text: String, scale: Float = 1f) {
                     is Seg.Md -> AfMarkdown(seg.text, scale)
                     is Seg.Math -> HtmlBlock(katexHtml(seg.tex), minHeight = 48)
                     is Seg.Mermaid -> HtmlBlock(mermaidHtml(seg.code), minHeight = 160)
-                    is Seg.Media -> MediaBlock(seg.path)
+                    is Seg.Media -> MediaBlock(seg.path, media, media.indexOf(seg.path))
                     is Seg.Preview -> PreviewBlock(seg.file)
                 }
             }
@@ -296,7 +302,7 @@ fun HtmlBlock(html: String, minHeight: Int, baseUrl: String = ASSETS) {
 // ---- MEDIA:<path> and ::preview{file} ----
 
 @Composable
-private fun MediaBlock(path: String) {
+private fun MediaBlock(path: String, gallery: List<String> = emptyList(), galleryIndex: Int = 0) {
     val c = C.colors
     val files = LocalGatewayFiles.current
     val ctx = LocalContext.current
@@ -336,28 +342,69 @@ private fun MediaBlock(path: String) {
             }
         }
     }
-    if (fullScreen && bitmap != null) ImageViewer(bitmap, name) { fullScreen = false }
+    if (fullScreen && bitmap != null) ImageViewer(gallery.ifEmpty { listOf(path) }, galleryIndex) { fullScreen = false }
 }
 
 /**
- * Full-screen picture viewer: the whole image on black, double-tap to zoom in and back, drag to
- * pan while zoomed, a tap or the close button to dismiss.
+ * Full-screen picture viewer: the whole picture on black. Swipe moves between the reply's
+ * pictures, double-tap zooms in and back, drag pans while zoomed, a tap or the close button
+ * dismisses.
  */
 @Composable
-private fun ImageViewer(bitmap: ImageBitmap, name: String, onDismiss: () -> Unit) {
+private fun ImageViewer(paths: List<String>, start: Int, onDismiss: () -> Unit) {
     val c = C.colors
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = start.coerceIn(0, (paths.size - 1).coerceAtLeast(0)))
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            LazyRow(state = listState, modifier = Modifier.fillMaxSize()) {
+                items(paths) { path -> ViewerPage(path, onDismiss) }
+            }
+            Box(
+                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
+                    .size(44.dp).clip(CircleShape).background(c.raised.copy(alpha = 0.7f))
+                    .pressable(label = stringResource(R.string.composer_close), onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) { Icon(AF.CloseFullscreen, null, tint = c.text) }
+            if (paths.size > 1) {
+                val page = listState.firstVisibleItemIndex
+                Box(
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)
+                        .clip(CircleShape).background(c.raised.copy(alpha = 0.7f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("${page + 1} / ${paths.size}", style = CType.data, color = c.text) }
+            }
+        }
+    }
+}
+
+/** One page of the viewer: the picture, double-tap zoom, drag pan while zoomed, tap to dismiss. */
+@Composable
+private fun ViewerPage(path: String, onDismiss: () -> Unit) {
+    val name = path.substringAfterLast('/').substringAfterLast('\\')
+    val files = LocalGatewayFiles.current
+    var bitmap by remember(path) { mutableStateOf(imageCache[path]) }
+    var failed by remember(path) { mutableStateOf(false) }
+    LaunchedEffect(path) {
+        if (bitmap != null) return@LaunchedEffect
+        val du = files?.dataUrl(path)?.takeIf { it.startsWith("data:image/") }
+        failed = du == null
+        val d = du ?: return@LaunchedEffect
+        bitmap = withContext(Dispatchers.Default) { decodeImage(Base64.decode(d.substringAfter(","), Base64.DEFAULT), 2048)?.asImageBitmap() }
+            ?.also { imageCache.put(path, it) }
+    }
+    val bm = bitmap
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var screenW by remember { mutableIntStateOf(0) }
     var screenH by remember { mutableIntStateOf(0) }
-    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            Modifier.fillMaxSize().background(Color.Black)
-                .onSizeChanged { screenW = it.width; screenH = it.height },
-            contentAlignment = Alignment.Center,
-        ) {
+    Box(
+        Modifier.fillMaxSize()
+            .onSizeChanged { screenW = it.width; screenH = it.height },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bm != null) {
             Image(
-                bitmap, name,
+                bm, name,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
@@ -367,26 +414,26 @@ private fun ImageViewer(bitmap: ImageBitmap, name: String, onDismiss: () -> Unit
                         translationX = offset.x
                         translationY = offset.y
                     }
-                    .pointerInput(bitmap) {
+                    // While zoomed the drag pans the picture; at 1x the pan is detached so a
+                    // swipe falls through to the row and changes the image.
+                    .then(if (scale > 1f) Modifier.pointerInput(bm) {
+                        detectDragGestures { _, drag ->
+                            offset = clampOffset(offset + drag, scale, bm, screenW, screenH)
+                        }
+                    } else Modifier)
+                    .pointerInput(bm) {
                         detectTapGestures(
                             onDoubleTap = {
                                 if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f
                             },
                             onTap = { if (scale == 1f) onDismiss() },
                         )
-                    }
-                    .pointerInput(bitmap) {
-                        detectDragGestures { _, drag ->
-                            if (scale > 1f) offset = clampOffset(offset + drag, scale, bitmap, screenW, screenH)
-                        }
                     },
             )
-            Box(
-                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
-                    .size(44.dp).clip(CircleShape).background(c.raised.copy(alpha = 0.7f))
-                    .pressable(label = stringResource(R.string.composer_close), onClick = onDismiss),
-                contentAlignment = Alignment.Center,
-            ) { Icon(AF.CloseFullscreen, null, tint = c.text) }
+        } else if (failed) {
+            Text(stringResource(R.string.markdown_unavailable), style = CType.footnote, color = C.colors.secondary)
+        } else {
+            CircularProgressIndicator(Modifier.size(28.dp), color = C.colors.accent, strokeWidth = 2.dp)
         }
     }
 }
