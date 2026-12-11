@@ -25,6 +25,8 @@
     <string name="chatscreen_label_background">BACKGROUND</string>
     <string name="chatscreen_copy">Copy</string>
     <string name="chatscreen_quote">Quote</string>
+    <string name="chatscreen_resend">Resend</string>
+    <string name="chatscreen_edit">Edit</string>
     <string name="chatscreen_branch_here">Branch from here</string>
     <string name="chatscreen_react">React</string>
     <string name="chatscreen_stop_reading">Stop reading</string>

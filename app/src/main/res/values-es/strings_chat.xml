@@ -25,6 +25,8 @@
     <string name="chatscreen_label_background">SEGUNDO PLANO</string>
     <string name="chatscreen_copy">Copiar</string>
     <string name="chatscreen_quote">Citar</string>
+    <string name="chatscreen_resend">Reenviar</string>
+    <string name="chatscreen_edit">Editar</string>
     <string name="chatscreen_branch_here">Ramificar desde aquí</string>
     <string name="chatscreen_react">Reaccionar</string>
     <string name="chatscreen_stop_reading">Parar lectura</string>

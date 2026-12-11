@@ -430,6 +430,10 @@ private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, s: ChatState, m: C
         }
         DropdownMenuItem({ Text(stringResource(R.string.chatscreen_copy)) }, { clipboard.setText(AnnotatedString(m.text)); onDismiss() }, leadingIcon = { Icon(AF.ContentCopy, null) })
         DropdownMenuItem({ Text(stringResource(R.string.chatscreen_quote)) }, { s.quote(m.text); onDismiss() }, leadingIcon = { Icon(AF.FormatQuote, null) })
+        if (m.role == Role.User) {
+            DropdownMenuItem({ Text(stringResource(R.string.chatscreen_resend)) }, { s.resend(m.text); onDismiss() }, leadingIcon = { Icon(AF.Refresh, null) })
+            DropdownMenuItem({ Text(stringResource(R.string.chatscreen_edit)) }, { s.editMessage(m.text); onDismiss() }, leadingIcon = { Icon(AF.Edit, null) })
+        }
         if (m.role == Role.Assistant) DropdownMenuItem({ Text(stringResource(R.string.chatscreen_branch_here)) }, { s.branchFrom(m); onDismiss() }, leadingIcon = { Icon(AF.ForkRight, null) })
     }
 }

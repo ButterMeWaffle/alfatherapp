@@ -450,6 +450,24 @@ class ChatState(val graph: AppGraph, private val context: Context) {
         pendingSendLiteral = false
     }
 
+    /** "Resend" on a sent message: the same words go out as a fresh turn, under the composer's rules. */
+    fun resend(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        if (workerChat) { addSystem(tr(R.string.chatstate_worker_no_messages, agentName)); return }
+        asked = true
+        graph.phone.sync("message")
+        graph.location.onMessage()
+        if (trimmed.startsWith("/")) { graph.scope.launch { runSlash(trimmed) }; return }
+        if (runtimeId == null) { pendingSendLiteral = false; pendingSend = trimmed; return }
+        graph.scope.launch { if (running) busySend(trimmed, busyAction, false) else submit(trimmed) }
+    }
+
+    /** "Edit" on a sent message: its words land in the composer, ready to fix and send. */
+    fun editMessage(text: String) {
+        draft = text
+    }
+
     /** Steps of phone control taken since the user's own last message (see control/PhoneAgent). */
     private var controlSteps = 0
 
