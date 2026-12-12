@@ -572,7 +572,7 @@ fun ModelPage(graph: AppGraph) {
 }
 
 @Composable
-fun ChatSettingsPage(graph: AppGraph) {
+fun ChatSettingsPage(graph: AppGraph, onOpenSoul: () -> Unit) {
     val c = C.colors
     val scope = rememberCoroutineScope()
     var personalities by remember { mutableStateOf(PERSONALITIES) }
@@ -597,6 +597,10 @@ fun ChatSettingsPage(graph: AppGraph) {
         } ?: CircularProgressIndicator(Modifier.size(20.dp), color = c.accent, strokeWidth = 2.dp)
     }
     ConfigFields(graph, listOf(Section(R.string.configpages_section_hermes, AF.SettingsSuggest, CHAT_FIELDS)), mapOf("display.personality" to personalities))
+    Card(stringResource(R.string.configpages_soul), AF.Edit) {
+        Help(stringResource(R.string.configpages_soul_help))
+        SettingsButton(stringResource(R.string.configpages_soul_edit)) { onOpenSoul() }
+    }
     Card(stringResource(R.string.configpages_text_size), AF.TextFields) {
         Help(stringResource(R.string.configpages_text_size_help))
         val steps = listOf(0.85f, 0.92f, 1f, 1.12f, 1.25f)

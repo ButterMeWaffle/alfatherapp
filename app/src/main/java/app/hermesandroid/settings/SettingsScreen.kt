@@ -57,6 +57,9 @@ enum class SettingsPageId(@StringRes val title: Int) {
 @Composable
 fun SettingsScreen(graph: AppGraph, bottomInset: Dp, onBack: () -> Unit) {
     var page by remember { mutableStateOf<SettingsPageId?>(null) }
+    // The soul editor is pushed from the Chat section and slides over it like a sub-page, so its
+    // back arrow (or the system gesture) lands on the Chat section again, not on the chat screen.
+    var soulEditor by remember { mutableStateOf(false) }
     // Pushed like the app's pages: the home stays underneath (its scroll too), the page slides over it and follows the
     // predictive back gesture. The last page stays on screen while it slides away.
     var shown by remember { mutableStateOf(page) }
@@ -66,14 +69,20 @@ fun SettingsScreen(graph: AppGraph, bottomInset: Dp, onBack: () -> Unit) {
         AnimatedVisibility(page != null, enter = slideInHorizontally(Motion.page()) { it }, exit = slideOutHorizontally(Motion.page()) { it }) {
             PredictiveBackLayer(page != null, onBack = { page = null }) {
                 Backdrop(Modifier.fillMaxSize())
-                shown?.let { p -> SettingsSubPage(graph, p, bottomInset) { page = null } }
+                shown?.let { p -> SettingsSubPage(graph, p, bottomInset, onOpenSoul = { soulEditor = true }) { page = null } }
+            }
+        }
+        AnimatedVisibility(soulEditor, enter = slideInHorizontally(Motion.page()) { it }, exit = slideOutHorizontally(Motion.page()) { it }) {
+            PredictiveBackLayer(soulEditor, onBack = { soulEditor = false }) {
+                Backdrop(Modifier.fillMaxSize())
+                SoulEditorPage(graph, bottomInset) { soulEditor = false }
             }
         }
     }
 }
 
 @Composable
-private fun SettingsSubPage(graph: AppGraph, p: SettingsPageId, bottomInset: Dp, onBack: () -> Unit) {
+private fun SettingsSubPage(graph: AppGraph, p: SettingsPageId, bottomInset: Dp, onOpenSoul: () -> Unit, onBack: () -> Unit) {
     SettingsPage(stringResource(p.title), onBack = onBack, bottomInset) {
         when (p) {
             SettingsPageId.Workspace -> {
@@ -81,7 +90,7 @@ private fun SettingsSubPage(graph: AppGraph, p: SettingsPageId, bottomInset: Dp,
                 ConfigFields(graph, WORKSPACE_SECTIONS)
             }
             SettingsPageId.Model -> ModelPage(graph)
-            SettingsPageId.Chat -> ChatSettingsPage(graph)
+            SettingsPageId.Chat -> ChatSettingsPage(graph, onOpenSoul)
             SettingsPageId.Memory -> MemoryPage(graph)
             SettingsPageId.Advanced -> {
                 app.hermesandroid.settings.Help(stringResource(R.string.settingsscreen_advanced_help))
