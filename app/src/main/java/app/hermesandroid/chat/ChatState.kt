@@ -70,6 +70,38 @@ data class ChatMsg(
 data class Attachment(val uri: Uri, val name: String, val mime: String, val size: Long) {
     val isImage get() = mime in IMAGE_MIMES
 }
+/** Longest side a photo keeps on upload: the model sees ~1600 px anyway, and a full camera shot is 3–15 MB. */
+const val UPLOAD_MAX_SIDE = 2048
+
+/** [w]×[h] scaled down so the longest side is at most [max] (never up). */
+fun shrinkSize(w: Int, h: Int, max: Int = UPLOAD_MAX_SIDE): Pair<Int, Int> {
+    val longest = maxOf(w, h)
+    if (longest <= max || longest <= 0) return w to h
+    val f = max.toDouble() / longest
+    return maxOf(1, Math.round(w * f).toInt()) to maxOf(1, Math.round(h * f).toInt())
+}
+
+/**
+ * A photo re-encoded as JPEG (q85, longest side [UPLOAD_MAX_SIDE], EXIF rotation applied by ImageDecoder), or null to
+ * send the original: GIFs (animation), small files, or anything that fails to decode.
+ */
+fun shrinkImage(cr: android.content.ContentResolver, uri: Uri, mime: String, size: Long): ByteArray? {
+    if (mime == "image/gif" || size in 1..SHRINK_ABOVE_BYTES) return null
+    return runCatching {
+        val bmp = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(cr, uri)) { d, info, _ ->
+            val (w, h) = shrinkSize(info.size.width, info.size.height)
+            d.setTargetSize(w, h)
+            d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+        bmp.recycle()
+        out.toByteArray()
+    }.getOrNull()
+}
+
+private const val SHRINK_ABOVE_BYTES = 1_500_000L
+
 
 private val IMAGE_MIMES = setOf("image/jpeg", "image/png", "image/gif", "image/webp")
 
@@ -294,6 +326,9 @@ class ChatState(val graph: AppGraph, private val context: Context) {
         draft = ""
     }
 
+    /** Bumped on every successful resume: an upload cut by a drop waits for the next one before retrying. */
+    private var attachSerial = 0
+
     private suspend fun resume(stored: String) {
         try {
             val r = rpc(
@@ -308,6 +343,7 @@ class ChatState(val graph: AppGraph, private val context: Context) {
             ).obj() ?: return
             if (storedId != stored) return // user left while we waited
             runtimeId = r.str("session_id")
+            attachSerial++
             running = r.bool("running") ?: false
             applyInfo(r["info"].obj())
             graph.adoptOpenRequests(r["open_requests"] as? JsonArray)
@@ -316,6 +352,10 @@ class ChatState(val graph: AppGraph, private val context: Context) {
             // 4132: a Kanban worker's transcript. Hermes never lets it continue outside the board, so it's read-only here.
             if (e.code == 4132) { workerChat = true; offline = false; statusText = tr(R.string.chatstate_worker_chat) }
             else addSystem(tr(R.string.chatstate_open_failed, e.message.toString()), error = true)
+        } catch (e: java.io.IOException) {
+            // The socket died under the resume: the next connect resumes this chat by itself (connectedEpoch), so a
+            // red card here was only noise. Still say it if the socket is up and the call failed anyway.
+            if (client.connected.value) addSystem(tr(R.string.chatstate_open_failed, e.message.toString()), error = true)
         } catch (e: Exception) {
             addSystem(tr(R.string.chatstate_open_failed, e.message.toString()), error = true)
         }
@@ -584,8 +624,11 @@ class ChatState(val graph: AppGraph, private val context: Context) {
                     size = c.getLong(1)
                 }
             }
-            if (size > limit) {
-                addSystem(tr(R.string.chatstate_too_big, name, limit / 1_048_576), error = true)
+            // Photos are shrunk before upload (shrinkImage), so a big camera shot still fits.
+            val isImage = (cr.getType(uri) ?: "") in IMAGE_MIMES && cr.getType(uri) != "image/gif"
+            val cap = if (isImage) MAX_IMAGE_BYTES else limit
+            if (size > cap) {
+                addSystem(tr(R.string.chatstate_too_big, name, cap / 1_048_576), error = true)
                 return@forEach
             }
             attachments += Attachment(uri, name, cr.getType(uri) ?: "application/octet-stream", size)
@@ -595,30 +638,60 @@ class ChatState(val graph: AppGraph, private val context: Context) {
     /** Stages each attachment: images via image.attach_bytes, other files via file.attach (prompt carries its @file: ref). */
     private suspend fun uploadAttachments(text: String): String? {
         if (attachments.isEmpty()) return text
-        val sid = runtimeId ?: return null
-        val refs = mutableListOf<String>()
+        if (runtimeId == null) return null
         statusText = tr(R.string.chatstate_uploading)
+        val serial = attachSerial
+        val refs = mutableListOf<String>()
+        // Hermes 1.0.1 stages images per CONNECTION (gateway/session_controls.py staged_images): a new socket
+        // starts empty, so the retry re-sends every attachment, not only the ones the drop cut off.
+        val all = attachments.toList()
         try {
-            for (a in attachments.toList()) {
-                val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(a.uri)?.use { it.readBytes() } } ?: continue
-                val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                if (a.isImage) {
-                    rpc("image.attach_bytes", buildJsonObject { put("session_id", sid); put("content_base64", b64); put("filename", a.name) }, timeoutMs = 120_000)
-                } else {
-                    val r = rpc("file.attach", buildJsonObject {
-                        put("session_id", sid); put("data_url", "data:${a.mime};base64,$b64"); put("name", a.name); put("path", "")
-                    }, timeoutMs = 120_000).obj()
-                    (r?.str("ref_text")?.takeIf { it.startsWith("@file:") } ?: r?.str("path")?.let { "@file:$it" })?.let(refs::add)
+            try {
+                uploadOnce(refs)
+            } catch (e: java.io.IOException) {
+                attachments.clear(); attachments.addAll(all); refs.clear()
+                // The socket dropped mid-upload (weak Wi-Fi, a network switch): the reconnect hook resumes the chat, so
+                // wait for it and try once more instead of failing at the first blip.
+                statusText = tr(R.string.chatstate_upload_reconnecting)
+                val back = kotlinx.coroutines.withTimeoutOrNull(30_000) {
+                    while (!(client.connected.value && attachSerial > serial && runtimeId != null)) kotlinx.coroutines.delay(250)
                 }
+                if (back == null) throw e
+                statusText = tr(R.string.chatstate_uploading)
+                uploadOnce(refs)
             }
-            attachments.clear()
         } catch (e: Exception) {
             addSystem(tr(R.string.chatstate_upload_failed, e.message.toString()), error = true)
+            // Back to the composer whole: a new socket would not have the ones already sent.
+            attachments.clear(); attachments.addAll(all)
+            // send() already cleared the composer: give the text back so nothing typed is lost.
+            if (draft.isBlank() && text.isNotBlank()) draft = text
             return null
         } finally {
             statusText = null
         }
         return (listOf(text) + refs).filter { it.isNotBlank() }.joinToString("\n")
+    }
+
+    /** Uploads what's left in [attachments], dropping each one once the host has it. */
+    private suspend fun uploadOnce(refs: MutableList<String>) {
+        val sid = runtimeId ?: throw java.io.IOException(tr(R.string.hermesclient_connection_lost))
+        for (a in attachments.toList()) {
+            val cr = context.contentResolver
+            val shrunk = if (a.isImage) withContext(Dispatchers.Default) { shrinkImage(cr, a.uri, a.mime, a.size) } else null
+            val bytes = shrunk ?: withContext(Dispatchers.IO) { cr.openInputStream(a.uri)?.use { it.readBytes() } } ?: continue
+            val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            if (a.isImage) {
+                val name = if (shrunk != null) a.name.substringBeforeLast('.') + ".jpg" else a.name
+                rpc("image.attach_bytes", buildJsonObject { put("session_id", sid); put("content_base64", b64); put("filename", name) }, timeoutMs = 120_000)
+            } else {
+                val r = rpc("file.attach", buildJsonObject {
+                    put("session_id", sid); put("data_url", "data:${a.mime};base64,$b64"); put("name", a.name); put("path", "")
+                }, timeoutMs = 120_000).obj()
+                (r?.str("ref_text")?.takeIf { it.startsWith("@file:") } ?: r?.str("path")?.let { "@file:$it" })?.let(refs::add)
+            }
+            attachments.remove(a)
+        }
     }
 
     // ---- slash commands ----
@@ -728,19 +801,67 @@ class ChatState(val graph: AppGraph, private val context: Context) {
     suspend fun modelOptions(): JsonObject? =
         runCatching { rpc("model.options", buildJsonObject { put("explicit_only", true); runtimeId?.let { put("session_id", it) } }).obj() }.getOrNull()
 
-    /** config.set model; returns a confirmation message when Hermes wants one before switching. */
     private fun liveId() = runtimeId ?: throw IllegalStateException(tr(R.string.chatstate_chat_connecting))
 
+    /** The owner's one-time token for a guarded (costly) target, keyed by the model/provider it was issued for. */
+    private var modelConfirm: Pair<Pair<String, String>, String>? = null
+
+    /**
+     * A model pick is the revision-fenced `session.mutate` operation=model (Hermes 1.0.1 refuses
+     * `config.set key=model` with `use_session_mutation_model`). Returns a confirmation message when
+     * Hermes wants one before switching; the confirmed resend carries the owner's `confirm` token.
+     */
     suspend fun setModel(model: String, provider: String, confirmed: Boolean = false): String? {
         val sid = liveId()
-        val r = rpc("config.set", buildJsonObject {
-            put("key", "model"); put("session_id", sid); put("value", "$model --provider $provider --session")
-            if (confirmed) put("confirm_expensive_model", true)
-        }).obj()
-        if (r?.bool("confirm_required") == true) return r.str("confirm_message") ?: r.str("warning") ?: tr(R.string.chatstate_confirm_model)
-        this.model = r?.str("value")?.substringBefore(" --")?.ifBlank { null } ?: model
-        this.provider = provider
+        val token = modelConfirm?.takeIf { confirmed && it.first == (model to provider) }?.second
+        val payload = buildJsonObject {
+            put("model", model)
+            if (provider.isNotBlank()) put("provider", provider)
+            token?.let { put("confirm", it) }
+        }
+        val r = mutateModel(sid, payload) ?: throw IllegalStateException(tr(R.string.chatstate_model_no_answer))
+        when (r.str("status")) {
+            "confirmation_required" -> {
+                r.str("confirm")?.let { modelConfirm = (model to provider) to it }
+                return r.str("confirm_message") ?: tr(R.string.chatstate_confirm_model)
+            }
+            "refused" -> {
+                modelConfirm = null
+                throw IllegalStateException(tr(R.string.chatstate_model_refused, r.str("reason") ?: "?"))
+            }
+            "deferred" -> {
+                // A turn is running: the pick lands at its end, and session.info repaints the pill then.
+                modelConfirm = null
+                throw IllegalStateException(tr(R.string.chatstate_model_deferred))
+            }
+        }
+        modelConfirm = null
+        this.model = r.str("model")?.ifBlank { null } ?: model
+        this.provider = r.str("provider")?.ifBlank { null } ?: provider.ifBlank { null } ?: this.provider
         return null
+    }
+
+    /** One `session.mutate` model call fenced by the session's current revision/generation; one retry on a stale fence. */
+    private suspend fun mutateModel(sid: String, payload: JsonObject): JsonObject? {
+        suspend fun once(): JsonObject? {
+            val snap = client.rest("GET", scoped("/api/sessions/${URLEncoder.encode(sid, "UTF-8")}/mutation-snapshot")).obj()
+            val revision = snap?.num("runtime_revision")?.toLong() ?: throw IllegalStateException(tr(R.string.chatstate_model_no_revision))
+            val generation = snap.num("runtime_generation")?.toLong() ?: throw IllegalStateException(tr(R.string.chatstate_model_no_generation))
+            return rpc("session.mutate", buildJsonObject {
+                put("session_id", sid)
+                put("request_id", java.util.UUID.randomUUID().toString())
+                put("expected_revision", revision)
+                put("expected_generation", generation)
+                put("operation", "model")
+                put("payload", payload)
+            }).obj()
+        }
+        return try {
+            once()
+        } catch (e: RpcException) {
+            val m = "${e.code} ${e.message}"
+            if ("revision_conflict" in m || "stale_generation" in m) once() else throw e
+        }
     }
 
     suspend fun setOption(key: String, value: String) {
@@ -971,7 +1092,10 @@ class ChatState(val graph: AppGraph, private val context: Context) {
     companion object {
         const val PAGE = 120
         const val CACHE_MESSAGES = 200
-        const val MAX_ATTACHMENT_BYTES = 16L * 1024 * 1024
+        /** Files go base64 in one WebSocket frame; OkHttp closes the socket when its send queue passes 16 MiB (11 MiB × 4/3 + JSON fits). */
+        const val MAX_ATTACHMENT_BYTES = 11L * 1024 * 1024
+        /** Photos are re-encoded to ~0.5–1 MB first (shrinkImage), so the raw shot may be bigger. */
+        const val MAX_IMAGE_BYTES = 48L * 1024 * 1024
         const val USER_AUTHOR = "user"
         const val STEER_MARK = "steer"
         const val BOT_CHAT_TITLE = "Bot Chat"

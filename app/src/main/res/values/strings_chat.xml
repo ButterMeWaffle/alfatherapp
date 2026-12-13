@@ -132,6 +132,7 @@
     <string name="chatstate_file">file</string>
     <string name="chatstate_too_big">%1$s is over the %2$d MB limit.</string>
     <string name="chatstate_uploading">Uploading attachments…</string>
+    <string name="chatstate_upload_reconnecting">Reconnecting to upload…</string>
     <string name="chatstate_upload_failed">Couldn\'t upload an attachment: %1$s</string>
     <string name="chatstate_skills_category">Skills and extensions</string>
     <string name="chatstate_hermes_command">Hermes command</string>
@@ -146,6 +147,11 @@
     <string name="chatstate_compress_failed">Couldn\'t compress: %1$s</string>
     <string name="chatstate_chat_connecting">The chat is still connecting; try again in a moment.</string>
     <string name="chatstate_confirm_model">Are you sure you want this model?</string>
+    <string name="chatstate_model_no_answer">Hermes didn\'t answer the model change.</string>
+    <string name="chatstate_model_refused">Hermes didn\'t apply the model change (%1$s).</string>
+    <string name="chatstate_model_deferred">A reply is running: the model will change when it finishes.</string>
+    <string name="chatstate_model_no_revision">Couldn\'t read the chat\'s revision.</string>
+    <string name="chatstate_model_no_generation">The chat has no execution identity yet; reconnect and try again.</string>
     <string name="chatstate_react_failed">Couldn\'t react: %1$s</string>
     <string name="chatstate_branch_title">Branch of %1$s</string>
     <string name="chatstate_answer_failed">Answer not sent: %1$s</string>

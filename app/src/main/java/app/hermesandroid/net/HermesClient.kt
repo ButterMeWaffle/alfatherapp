@@ -337,8 +337,16 @@ class HermesClient(private val store: Store, private val scope: CoroutineScope) 
         pingJob?.cancel()
         pingJob = scope.launch {
             var misses = 0
+            var queued = 0L
             while (isActive && ws === socket) {
                 delay(20_000)
+                // A big frame still going out (a photo on a slow uplink) holds the ping behind it: a missed pong then
+                // means a busy socket, not a dead one, and replacing it killed the upload ("Connection lost").
+                // Only while the queue keeps draining: stuck bytes on a dead network still get the ping verdict.
+                val now = socket.queueSize()
+                val draining = now > 0 && (queued == 0L || now < queued)
+                queued = now
+                if (draining) { misses = 0; continue }
                 misses = try {
                     call("gateway.ping", timeoutMs = 10_000, scoped = false); 0
                 } catch (e: RpcException) {
