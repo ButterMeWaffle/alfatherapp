@@ -144,6 +144,16 @@
     <string name="botsscreen_bots_help">Los bots trabajan bajo %1$s con su propia personalidad y memoria.</string>
     <string name="botsscreen_group_chats">Chats de grupo</string>
     <string name="botsscreen_no_groups">Tu Hermes aún no tiene chats de grupo (actualízalo).</string>
+    <string name="botsscreen_work_section">Trabajo</string>
+    <string name="botsscreen_work_empty">No hay trabajo abierto.</string>
+    <string name="botsscreen_work_working">Trabajando</string>
+    <string name="botsscreen_work_needs_you">Necesita tu atención</string>
+    <string name="botsscreen_work_ready">Listo</string>
+    <string name="botsscreen_work_waiting">Esperando</string>
+    <string name="botsscreen_work_stopped">Detenido</string>
+    <string name="botsscreen_work_failed">Falló</string>
+    <string name="botsscreen_work_steps">%1$d/%2$d pasos</string>
+    <string name="botsscreen_work_agents">%1$d agentes</string>
     <string name="botsscreen_new_room">Nuevo chat de grupo</string>
     <string name="botsscreen_delete_title">¿Borrar «%1$s»?</string>
     <string name="botsscreen_delete_text">Se borra el perfil de Hermes con su personalidad, memoria y chats. No se puede deshacer.</string>

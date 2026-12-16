@@ -90,6 +90,8 @@ import app.hermesandroid.ui.theme.medium
 import app.hermesandroid.ui.theme.pressable
 import app.hermesandroid.ui.theme.semibold
 import app.hermesandroid.ui.theme.settingsCard
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 // Bots tab, editor (BotEditorSheet) and group rooms (GroupChatView).
 
@@ -116,6 +118,8 @@ fun BotsScreen(graph: AppGraph, bottomInset: Dp, onBack: () -> Unit) {
     // The roster comes over the WebSocket: reload whenever it (re)connects, or a dropped load keeps its error.
     val connected by graph.client.connected.collectAsStateWithLifecycle()
     LaunchedEffect(connected) { if (connected) s.load() }
+    // The Work section's statuses go stale without it: poll while the page is open (and the host has work).
+    LaunchedEffect(Unit) { while (isActive) { delay(10_000); if (s.workPolicy.isNotEmpty() && s.workPolicy != "off") s.loadWork() } }
     Column(Modifier.fillMaxSize()) {
         PageBar(onBack, trailing = { CapsuleIcon(AF.Add, stringResource(R.string.botsscreen_new_bot)) { dialog = BotsDialog.Edit(null) } })
         app.hermesandroid.ui.components.ScreenHeader(stringResource(R.string.botsscreen_profiles), stringResource(R.string.botsscreen_title), "%02d".format(s.bots.size))
@@ -136,6 +140,13 @@ fun BotsScreen(graph: AppGraph, bottomInset: Dp, onBack: () -> Unit) {
                     rows(others, key = { it.name }) { bot -> BotRow(graph, bot, onEdit = { dialog = BotsDialog.Edit(bot) }, onDelete = { dialog = BotsDialog.Delete(bot) }) }
                     if (others.isEmpty()) row("bots-help") { Text(stringResource(R.string.botsscreen_bots_help, app.hermesandroid.ui.shell.defaultProfileTitle), style = CType.footnote, color = c.secondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                     row("new-bot") { CreateRow(stringResource(R.string.botsscreen_new_bot)) { dialog = BotsDialog.Edit(null) } }
+                }
+                if (s.workPolicy.isNotEmpty() && s.workPolicy != "off") {
+                    row("h-work") { SectionHeader(stringResource(R.string.botsscreen_work_section), s.work.size, "work" in folded) { fold("work") } }
+                    if ("work" !in folded) {
+                        if (s.work.isEmpty()) row("work-empty") { Text(stringResource(R.string.botsscreen_work_empty), style = CType.footnote, color = c.secondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+                        else rows(s.work, key = { it.ref }) { w -> WorkRow(graph, w) }
+                    }
                 }
                 row("h-rooms") { SectionHeader(stringResource(R.string.botsscreen_group_chats), s.rooms.size, "rooms" in folded) { fold("rooms") } }
                 if ("rooms" !in folded) {
@@ -256,6 +267,50 @@ private fun CreateRow(title: String, onClick: () -> Unit) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Icon(AF.Add, null, tint = c.accent, modifier = Modifier.size(18.dp)) }
         Spacer(Modifier.width(12.dp))
         Text(title, style = CType.callout.semibold(), color = c.accent)
+    }
+}
+
+/** One open workstream of the orchestrator: its ref, title, live status, checklist progress and the
+ *  background agents it started. Tapping opens its chat, where the whole work tree is. */
+@Composable
+private fun WorkRow(graph: AppGraph, w: WorkItem) {
+    val c = C.colors
+    val label = when (w.status) {
+        "running", "starting" -> stringResource(R.string.botsscreen_work_working)
+        "needs_you", "interrupted" -> stringResource(R.string.botsscreen_work_needs_you)
+        "ready" -> stringResource(R.string.botsscreen_work_ready)
+        "waiting" -> stringResource(R.string.botsscreen_work_waiting)
+        "stopped" -> stringResource(R.string.botsscreen_work_stopped)
+        "failed" -> stringResource(R.string.botsscreen_work_failed)
+        else -> w.status
+    }
+    val tint = when (w.status) {
+        "needs_you", "interrupted", "failed" -> c.attention
+        "running", "starting", "ready" -> c.accent
+        else -> c.secondary
+    }
+    Column {
+        Row(
+            Modifier.fillMaxWidth()
+                .pressable(haptic = Haptic.Light, onClick = { w.sessionId?.let { graph.chat.open(it, w.title, w.profile.ifBlank { "default" }) } })
+                .padding(horizontal = 16.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(w.ref, style = CType.data.semibold(), color = tint, modifier = Modifier.width(30.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(w.title, style = CType.callout.medium(), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = buildString {
+                    append(label)
+                    if (w.stepsTotal > 0) append(" · " + stringResource(R.string.botsscreen_work_steps, w.stepsDone, w.stepsTotal))
+                    if (w.agents > 0) append(" · " + stringResource(R.string.botsscreen_work_agents, w.agents))
+                    if (w.step.isNotBlank()) append(" · " + w.step)
+                }
+                Text(sub, style = CType.subheadline, color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            w.updatedAt?.let { Text(ago(it), style = CType.data, color = c.secondary) }
+        }
+        Divider(inset = 64.dp)
     }
 }
 

@@ -53,6 +53,20 @@ data class RoomFile(val uri: Uri, val name: String, val size: Long)
 
 data class RoomApproval(val memberId: String, val taskId: String, val generation: Int, val requestId: String, val command: String, val description: String, val choices: List<String>)
 
+/** One open workstream of the orchestrator bot (the conduit_push workstreams route), as the Work section lists it. */
+data class WorkItem(
+    val ref: String,
+    val status: String,
+    val title: String,
+    val sessionId: String?,
+    val profile: String,
+    val updatedAt: Double?,
+    val stepsDone: Int,
+    val stepsTotal: Int,
+    val step: String,
+    val agents: Int,
+)
+
 private const val ROOM_FILE_MAX = 50L * 1024 * 1024
 
 class BotsState(private val graph: AppGraph, private val context: Context) {
@@ -66,6 +80,10 @@ class BotsState(private val graph: AppGraph, private val context: Context) {
         private set
 
     val rooms = mutableStateListOf<Room>()
+    /** The orchestrator's open workstreams (the conduit_push workstreams route); policy "" or "off" hides the section. */
+    val work = mutableStateListOf<WorkItem>()
+    var workPolicy by mutableStateOf("")
+        private set
     var groupsAvailable by mutableStateOf(true)
         private set
     var room by mutableStateOf<Room?>(null)
@@ -91,6 +109,7 @@ class BotsState(private val graph: AppGraph, private val context: Context) {
         }
         loaded = true
         loadRooms()
+        loadWork()
     }
 
     private suspend fun loadAvatar(name: String) = runCatching {
@@ -181,6 +200,36 @@ class BotsState(private val graph: AppGraph, private val context: Context) {
             groupsAvailable = true
         }.onFailure { groupsAvailable = false }
         loadRoomPictures()
+    }
+
+    // ---- work (conduit_push /workstreams): the orchestrator's open workstreams ----
+
+    /** The orchestrator bot's open workstreams. The route is the plugin's own (Work panel); a host
+     *  without it answers 404 and the section stays hidden (policy ""). Polled while the page is open. */
+    suspend fun loadWork() {
+        runCatching {
+            val r = client.rest("GET", "/api/plugins/conduit_push/workstreams").obj()
+            workPolicy = r?.str("policy").orEmpty()
+            val items = (r?.get("work") as? JsonArray).orEmpty().mapNotNull { it.obj() }
+                .filter { it.str("kind") == "workstream" }
+                .map { o ->
+                    val steps = (o["checklist"] as? JsonArray).orEmpty().mapNotNull { it.obj() }
+                    WorkItem(
+                        ref = o.str("ref").orEmpty(),
+                        status = o.str("status").orEmpty(),
+                        title = o.str("title").orEmpty(),
+                        sessionId = o.str("session_id"),
+                        profile = o.str("profile").orEmpty(),
+                        updatedAt = o.num("updated_at"),
+                        stepsDone = steps.count { it.str("state") == "done" },
+                        stepsTotal = steps.size,
+                        step = o.str("step").orEmpty(),
+                        agents = o.num("agents")?.toInt() ?: 0,
+                    )
+                }
+            work.clear()
+            work.addAll(items)
+        }
     }
 
     // ---- room pictures and files (conduit_push /room-images, /room-files) ----
