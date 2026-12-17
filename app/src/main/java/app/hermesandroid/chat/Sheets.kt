@@ -152,6 +152,8 @@ fun ModelPickerSheet(s: ChatState, onDismiss: () -> Unit) {
     fun pickModel(m: String, p: String, confirmed: Boolean = false) = run {
         s.setModel(m, p, confirmed)?.let { confirm = it to (m to p); return@run }
         picked = m to p
+        // The pick applied (or the expensive-model confirm did): the sheet has nothing left to do.
+        onDismiss()
     }
 
     AfSheet(onDismiss) {
