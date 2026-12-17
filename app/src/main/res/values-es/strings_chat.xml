@@ -6,6 +6,7 @@
     <string name="chatscreen_take_over">Tomar este chat</string>
     <string name="chatscreen_scroll_end">Ir al final</string>
     <string name="chatscreen_menu">Menú</string>
+    <string name="chatscreen_switch_profile">Cambiar de perfil</string>
     <string name="chatscreen_menu_unread">Menú, hay resultados sin leer</string>
     <string name="chatscreen_reconnecting">Reconectando…</string>
     <string name="chatscreen_disconnected">Desconectado</string>

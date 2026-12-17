@@ -288,6 +288,7 @@
     <string name="connectionsheets_restart_pending">El reinicio sigue en marcha; revisa el estado en un momento.</string>
     <string name="connectionsheets_restart_failed">No se pudo reiniciar: %1$s</string>
     <string name="connectionsheets_profiles">Perfiles</string>
+    <string name="connectionsheets_search">Buscar perfiles…</string>
     <string name="filespage_folder_error">No se pudo abrir la carpeta: %1$s</string>
     <string name="filespage_read_error">No se pudo leer %1$s.</string>
     <string name="filespage_open_error">No se pudo abrir %1$s (máx. 16 MB).</string>

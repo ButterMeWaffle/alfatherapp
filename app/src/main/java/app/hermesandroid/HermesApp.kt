@@ -382,6 +382,7 @@ class AppGraph(private val context: Context) {
         profile = name
         chat.close()
         chats.profileChanged()
+        store.profileRecents = (listOf(name) + store.profileRecents.filter { it != name }).take(20)
     }
 
     fun setChatScale(v: Float) { store.chatScale = v; app.hermesandroid.ui.theme.DisplayPrefs.chatScale = v }

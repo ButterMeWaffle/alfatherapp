@@ -160,6 +160,10 @@ class Store(context: Context, private val encrypted: Boolean = true) {
     var pendingCall: String
         get() = settings.getString("pendingCall", "") ?: ""
         set(v) = settings.edit().putString("pendingCall", v).apply()
+    /** Profiles most recently switched to, newest first (profile switcher ordering), comma-separated. */
+    var profileRecents: List<String>
+        get() = settings.getString("profileRecents", "").orEmpty().split(',').filter { it.isNotEmpty() }
+        set(v) = settings.edit().putString("profileRecents", v.take(20).joinToString(",")).apply()
     /** Scheduled jobs whose latest result hasn't been opened yet (tasks/TasksState.unread). */
     var unreadRuns: Set<String>
         get() = settings.getStringSet("unreadRuns", null)?.toSet().orEmpty()

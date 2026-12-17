@@ -347,7 +347,9 @@ private fun Root(graph: AppGraph) {
             // Covered, the chat stays composed (pages slide over it) but leaves the accessibility tree: TalkBack
             // otherwise reached its menu, "Nuevo chat" and "Más" under every page.
             Box(if (covered) Modifier.clearAndSetSemantics {} else Modifier) {
-                ChatScreen(graph, onMenu = { scope.launch { drawer.open() } }, onComposer = { composer = it })
+                var profilesSheet by remember { mutableStateOf(false) }
+                if (profilesSheet) app.hermesandroid.settings.ProfilesSheet(graph) { profilesSheet = false }
+                ChatScreen(graph, onMenu = { scope.launch { drawer.open() } }, onComposer = { composer = it }, onProfiles = { profilesSheet = true })
             }
             // Keep the last page on screen while it slides away.
             var shown by remember { mutableStateOf(graph.page) }

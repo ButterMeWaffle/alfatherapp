@@ -148,7 +148,7 @@ val LocalAvatars = androidx.compose.runtime.staticCompositionLocalOf<Map<String,
 private enum class Sheet { Model, Context, Agents, Gateway }
 
 @Composable
-fun ChatScreen(graph: AppGraph, onMenu: () -> Unit, onComposer: (Dp) -> Unit = {}) {
+fun ChatScreen(graph: AppGraph, onMenu: () -> Unit, onComposer: (Dp) -> Unit = {}, onProfiles: () -> Unit = {}) {
     val s = graph.chat
     val c = C.colors
     // Home is a fresh chat: Back from a conversation returns there, from a fresh one it leaves the app.
@@ -199,7 +199,7 @@ fun ChatScreen(graph: AppGraph, onMenu: () -> Unit, onComposer: (Dp) -> Unit = {
         Box(Modifier.fillMaxSize()) {
             Backdrop(Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                ChatTopBar(s, s.chatProfile ?: graph.profile, connected, graph.client.lastError.collectAsStateWithLifecycle().value, graph.tasks.unread.isNotEmpty(), onMenu, onAgents = { sheet = Sheet.Agents }, onContext = { sheet = Sheet.Context }, onGateway = { sheet = Sheet.Gateway })
+                ChatTopBar(s, s.chatProfile ?: graph.profile, connected, graph.client.lastError.collectAsStateWithLifecycle().value, graph.tasks.unread.isNotEmpty(), onMenu, onAgents = { sheet = Sheet.Agents }, onContext = { sheet = Sheet.Context }, onGateway = { sheet = Sheet.Gateway }, onProfiles = onProfiles)
                 Divider(inset = 0.dp)
                 Box(Modifier.weight(1f)) {
                     LazyColumn(
@@ -280,7 +280,7 @@ fun ChatScreen(graph: AppGraph, onMenu: () -> Unit, onComposer: (Dp) -> Unit = {
 }
 
 @Composable
-private fun ChatTopBar(s: ChatState, profile: String, connected: Boolean, error: String?, unread: Boolean, onMenu: () -> Unit, onAgents: () -> Unit, onContext: () -> Unit, onGateway: () -> Unit) {
+private fun ChatTopBar(s: ChatState, profile: String, connected: Boolean, error: String?, unread: Boolean, onMenu: () -> Unit, onAgents: () -> Unit, onContext: () -> Unit, onGateway: () -> Unit, onProfiles: () -> Unit) {
     val c = C.colors
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -289,8 +289,11 @@ private fun ChatTopBar(s: ChatState, profile: String, connected: Boolean, error:
             // A scheduled run's result waits in the sidebar (Tareas).
             if (unread) Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 9.dp).size(7.dp).clip(CircleShape).background(c.accent))
         }
-        Avatar(profile, size = 30.dp, image = LocalAvatars.current[profile])
-        Spacer(Modifier.width(10.dp))
+        // Tapping the profile avatar opens the profile switcher (search + grid).
+        Box(Modifier.size(44.dp).pressable(label = stringResource(R.string.chatscreen_switch_profile), haptic = Haptic.Light, onClick = onProfiles), contentAlignment = Alignment.Center) {
+            Avatar(profile, size = 30.dp, image = LocalAvatars.current[profile])
+        }
+        Spacer(Modifier.width(6.dp))
         Column(Modifier.weight(1f)) {
             Swap(s.title) { Text(it, style = CType.headline, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             // The model lives in the composer (as in Claude's app); the bar only speaks up when the link is down.

@@ -21,6 +21,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.hermesandroid.AppGraph
 import app.hermesandroid.R
@@ -210,22 +210,40 @@ suspend fun restartGateway(client: app.hermesandroid.net.HermesClient, progress:
     return false
 }
 
-/** Profiles (ProfilePickerSheet): switch the active profile. */
+/** Profiles (ProfilePickerSheet): switch the active profile — search + a 4-across grid.
+ *  Order: default first, then recently used, then A-Z. Tap switches and closes. */
 @Composable
 fun ProfilesSheet(graph: AppGraph, onDismiss: () -> Unit) {
     val c = C.colors
+    var query by remember { mutableStateOf("") }
+    val recents = graph.store.profileRecents
+    val ordered = remember(graph.profiles, recents, query) {
+        val q = query.trim().lowercase()
+        val list = graph.profiles.filter { q.isEmpty() || profileTitle(it).lowercase().contains(q) || it.lowercase().contains(q) }
+        val def = list.filter { it == "default" }
+        val rest = list.filter { it != "default" }
+            .sortedWith(compareBy({ if (it in recents) recents.indexOf(it) else Int.MAX_VALUE }, { it }))
+        def + rest
+    }
     AfSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.connectionsheets_profiles), style = CType.headline, color = c.text)
-            graph.profiles.forEach { name ->
-                val active = name == graph.profile
-                Column(Modifier.fillMaxWidth().settingsCard(RoundedCornerShape(20.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth().pressable(enabled = !active, haptic = Haptic.Medium) { graph.switchProfile(name) }, verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(name, size = 40.dp, image = graph.avatars[name])
-                        Spacer(Modifier.width(12.dp))
-                        Text(profileTitle(name), style = CType.callout.semibold(), color = c.text, modifier = Modifier.weight(1f))
-                        if (active) Icon(AF.CheckCircle, null, tint = c.accent)
+            SmallField(query, { query = it }, "", modifier = Modifier.fillMaxWidth())
+            ordered.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { name ->
+                        val active = name == graph.profile
+                        Column(
+                            Modifier.weight(1f).settingsCard(RoundedCornerShape(16.dp)).padding(vertical = 10.dp, horizontal = 4.dp)
+                                .pressable(haptic = Haptic.Medium) { graph.switchProfile(name); onDismiss() },
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Avatar(name, size = 40.dp, image = graph.avatars[name])
+                            Text(profileTitle(name), style = CType.footnote.semibold(), color = if (active) c.accent else c.text,
+                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

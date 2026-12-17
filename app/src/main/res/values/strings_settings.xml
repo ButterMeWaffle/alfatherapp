@@ -288,6 +288,7 @@
     <string name="connectionsheets_restart_pending">The restart is still running; check the status in a moment.</string>
     <string name="connectionsheets_restart_failed">Couldn\'t restart: %1$s</string>
     <string name="connectionsheets_profiles">Profiles</string>
+    <string name="connectionsheets_search">Search profiles…</string>
     <string name="filespage_folder_error">Couldn\'t open the folder: %1$s</string>
     <string name="filespage_read_error">Couldn\'t read %1$s.</string>
     <string name="filespage_open_error">Couldn\'t open %1$s (max. 16 MB).</string>
