@@ -826,13 +826,20 @@ class ChatState(val graph: AppGraph, private val context: Context) {
      */
     suspend fun setModel(model: String, provider: String, confirmed: Boolean = false): String? {
         val sid = liveId()
+        if (!graph.sessionAuthorityBackend) return legacyModelPick(model, provider, confirmed)
         val token = modelConfirm?.takeIf { confirmed && it.first == (model to provider) }?.second
         val payload = buildJsonObject {
             put("model", model)
             if (provider.isNotBlank()) put("provider", provider)
             token?.let { put("confirm", it) }
         }
-        val r = mutateModel(sid, payload) ?: throw IllegalStateException(tr(R.string.chatstate_model_no_answer))
+        val r = try {
+            mutateModel(sid, payload)
+        } catch (e: RpcException) {
+            // A backend without the session authority answers -32601 for the verb: use its picker.
+            if (e.code != -32601) throw e
+            return legacyModelPick(model, provider, confirmed)
+        } ?: throw IllegalStateException(tr(R.string.chatstate_model_no_answer))
         when (r.str("status")) {
             "confirmation_required" -> {
                 r.str("confirm")?.let { modelConfirm = (model to provider) to it }
@@ -851,6 +858,32 @@ class ChatState(val graph: AppGraph, private val context: Context) {
         modelConfirm = null
         this.model = r.str("model")?.ifBlank { null } ?: model
         this.provider = r.str("provider")?.ifBlank { null } ?: provider.ifBlank { null } ?: this.provider
+        return null
+    }
+
+    /**
+     * A legacy-mode dashboard (no session authority bound to the socket) does not serve
+     * `session.mutate`; its picker verb is `config.set key=model` on the live session — keyed by
+     * the stored id, the lineage tip the resume response carries has no row here either. A pick
+     * landing mid-turn is stashed by the backend and applied at the turn's end, same as the
+     * mutate path's deferred case.
+     */
+    private suspend fun legacyModelPick(model: String, provider: String, confirmed: Boolean): String? {
+        val value = if (provider.isNotBlank()) "$provider:$model" else model
+        val r = rpc("config.set", buildJsonObject {
+            put("key", "model")
+            put("value", value)
+            put("session_id", storedId ?: liveId())
+            put("confirm_expensive_model", confirmed)
+        }).obj() ?: throw IllegalStateException(tr(R.string.chatstate_model_no_answer))
+        when {
+            r.bool("confirm_required") == true && !confirmed ->
+                return r.str("confirm_message") ?: tr(R.string.chatstate_confirm_model)
+            r.bool("deferred") == true ->
+                throw IllegalStateException(tr(R.string.chatstate_model_deferred))
+        }
+        this.model = r.str("value")?.ifBlank { null } ?: model
+        this.provider = provider.ifBlank { null } ?: this.provider
         return null
     }
 

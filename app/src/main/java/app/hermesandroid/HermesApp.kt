@@ -105,6 +105,12 @@ class AppGraph(private val context: Context) {
     var connectedEpoch by mutableIntStateOf(0)
         private set
 
+    /** True when the socket's backend answers `session.mutate` (a session authority is bound to
+     *  it). A legacy-mode dashboard does not; the model picker then goes through
+     *  `config.set key=model`, the picker verb that backend does serve. */
+    var sessionAuthorityBackend by mutableStateOf(false)
+        private set
+
     /** Approval / clarify / secret prompts from any session, until answered or withdrawn. */
     val requests = mutableStateListOf<ServerRequest>()
 
@@ -433,6 +439,7 @@ class AppGraph(private val context: Context) {
         when (e.type) {
             "request.cancel" -> requests.removeAll { it.id == e.payload.str("id") }
             "approval.cancelled" -> requests.removeAll { it.method == "approval" && it.params.str("session_id") == e.sessionId }
+            "gateway.ready" -> sessionAuthorityBackend = e.payload.bool("session_authority") == true
         }
         listeners.forEach { it(e) }
     }
