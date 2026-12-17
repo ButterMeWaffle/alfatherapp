@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -328,22 +330,45 @@ fun openDataUrl(ctx: android.content.Context, dataUrl: String, name: String) {
     }
 }
 
-/** An HTML file on the host in a sandboxed frame: no network, no file access. */
+/** An HTML file on the host in a sandboxed frame: no network, no file access. Tap the card for the full screen. */
 @Composable
 private fun PreviewBlock(file: String) {
     val c = C.colors
     val files = LocalGatewayFiles.current
     var html by remember(file) { mutableStateOf<String?>(null) }
     LaunchedEffect(file) { html = withContext(Dispatchers.IO) { files?.text(file) } }
-    Column(Modifier.fillMaxWidth().settingsCard(RoundedCornerShape(18.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    var fullScreen by remember(file) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().settingsCard(RoundedCornerShape(18.dp)).pressable(enabled = html != null) { fullScreen = true }.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 6.dp)) {
             Icon(AF.Web, null, tint = c.accent, modifier = Modifier.size(14.dp))
-            Text(file.substringAfterLast('/'), style = CType.caption.semibold(), color = c.secondary)
+            Text(file.substringAfterLast('/'), style = CType.caption.semibold(), color = c.secondary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(AF.OpenInFull, null, tint = c.tertiary, modifier = Modifier.size(13.dp))
         }
         val page = html
         if (page == null) Text(stringResource(R.string.markdown_loading_preview), style = CType.footnote, color = c.secondary, modifier = Modifier.padding(6.dp))
         else Column(Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White)) {
             HtmlBlock(page.replace("</body>", "<script>H.h(document.body.scrollHeight)</script></body>"), minHeight = 200, baseUrl = "https://localhost/")
+        }
+    }
+    if (fullScreen && html != null) PreviewViewer(file, html!!, onDismiss = { fullScreen = false })
+}
+
+/** The preview full screen: the page fills the screen and scrolls; the close button dismisses. Same sandbox as the inline frame. */
+@Composable
+private fun PreviewViewer(file: String, page: String, onDismiss: () -> Unit) {
+    val c = C.colors
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(AF.Web, null, tint = c.accent, modifier = Modifier.size(14.dp))
+                Text(file.substringAfterLast('/'), style = CType.subheadline.semibold(), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Box(Modifier.size(44.dp).pressable(label = stringResource(R.string.composer_close), onClick = onDismiss), contentAlignment = Alignment.Center) {
+                    Icon(AF.CloseFullscreen, null, tint = c.accent, modifier = Modifier.size(17.dp))
+                }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+                HtmlBlock(page, minHeight = 200, baseUrl = "https://localhost/")
+            }
         }
     }
 }
