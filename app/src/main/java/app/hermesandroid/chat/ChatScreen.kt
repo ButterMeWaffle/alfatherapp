@@ -177,17 +177,15 @@ fun ChatScreen(graph: AppGraph, onMenu: () -> Unit, onComposer: (Dp) -> Unit = {
     val lead = (if (s.hasOlder) 1 else 0) + (if (s.offline) 1 else 0) + (if (s.messages.isEmpty() && !s.running) 1 else 0)
     val trail = (if (s.pendingSend != null) 1 else 0) + (if (s.takeoverOffered) 1 else 0) + (if (s.running || s.statusText != null) 1 else 0)
     val total = lead + s.messages.size + trail
-    // A chat opens at its end (the last thing said) and follows the stream (and rows that grow once measured) unless the
-    // reader scrolled up. A question asked here only until it reaches the top: from there the answer grows below it and
-    // is read from its start, as in Claude's app.
+    // A chat opens at its end (the last thing said) and follows the stream (and rows that grow once measured)
+    // unless the reader scrolled up. A question asked here no longer pins the view at the question: the
+    // answer grows below it and the list keeps following to its end, so a long turn is never left half-seen.
     val totalNow by rememberUpdatedState(total)
-    val askAt by rememberUpdatedState(if (!s.asked) -1 else s.messages.indexOfLast { it.role == Role.User }.let { if (it < 0) -1 else lead + it })
     // Keyed on the list: each chat's own state (a Unit key kept watching the first chat's, so later chats never moved).
     LaunchedEffect(list) {
         snapshotFlow { list.canScrollForward to totalNow }.collect { (more, t) ->
-            val ask = askAt
-            if (!more || t == 0 || list.lastScrolledBackward || (ask >= 0 && list.firstVisibleItemIndex >= ask)) return@collect
-            if (ask >= 0) list.animateScrollToItem(ask) else list.scrollToItem(t - 1, Int.MAX_VALUE / 2)
+            if (!more || t == 0 || list.lastScrolledBackward) return@collect
+            list.scrollToItem(t - 1, Int.MAX_VALUE / 2)
         }
     }
     val view = LocalView.current
