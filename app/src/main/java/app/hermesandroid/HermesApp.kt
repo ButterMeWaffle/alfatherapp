@@ -15,6 +15,7 @@ import app.hermesandroid.net.EMPTY_OBJECT
 import app.hermesandroid.net.HermesClient
 import app.hermesandroid.net.HermesEvent
 import app.hermesandroid.net.ServerRequest
+import app.hermesandroid.net.bool
 import app.hermesandroid.net.Store
 import app.hermesandroid.net.obj
 import app.hermesandroid.net.str
