@@ -9,8 +9,11 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.detectTapGestures
+import kotlin.math.sqrt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -414,13 +417,48 @@ private fun ViewerPage(path: String, onDismiss: () -> Unit) {
                         translationX = offset.x
                         translationY = offset.y
                     }
-                    // While zoomed the drag pans the picture; at 1x the pan is detached so a
-                    // swipe falls through to the row and changes the image.
-                    .then(if (scale > 1f) Modifier.pointerInput(bm) {
-                        detectDragGestures { _, drag ->
-                            offset = clampOffset(offset + drag, scale, bm, screenW, screenH)
+                    // Pinch zooms at any scale (two fingers, anchored at the centroid); one
+                    // finger pans while zoomed and falls through at 1x so the row swipes to the
+                    // next picture. Double-tap and tap-to-dismiss stay on their own detector.
+                    .pointerInput(bm) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var lastCentroid: Offset? = null
+                            var lastSpan = 0f
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pressed = event.changes.filter { it.pressed }
+                                when {
+                                    pressed.size >= 2 -> {
+                                        val p0 = pressed[0].position
+                                        val p1 = pressed[1].position
+                                        val centroid = Offset((p0.x + p1.x) / 2f, (p0.y + p1.y) / 2f)
+                                        val span = sqrt((p0.x - p1.x) * (p0.x - p1.x) + (p0.y - p1.y) * (p0.y - p1.y))
+                                        val prev = lastCentroid
+                                        if (prev != null && lastSpan > 0f && span > 0f) {
+                                            val newScale = (scale * span / lastSpan).coerceIn(1f, 6f)
+                                            val ratio = newScale / scale
+                                            val moved = centroid - prev
+                                            val next = Offset(
+                                                centroid.x + (offset.x - centroid.x) * ratio + moved.x,
+                                                centroid.y + (offset.y - centroid.y) * ratio + moved.y,
+                                            )
+                                            scale = newScale
+                                            offset = clampOffset(next, newScale, bm, screenW, screenH)
+                                        }
+                                        lastCentroid = centroid
+                                        lastSpan = span
+                                        pressed.forEach { it.consume() }
+                                    }
+                                    pressed.size == 1 && scale > 1f -> {
+                                        offset = clampOffset(offset + event.calculatePan(), scale, bm, screenW, screenH)
+                                        pressed.forEach { it.consume() }
+                                    }
+                                }
+                                if (pressed.isEmpty()) break
+                            }
                         }
-                    } else Modifier)
+                    }
                     .pointerInput(bm) {
                         detectTapGestures(
                             onDoubleTap = {
