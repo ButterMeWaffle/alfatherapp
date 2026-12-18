@@ -28,9 +28,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -356,12 +355,10 @@ private fun MediaBlock(path: String, gallery: List<String> = emptyList(), galler
 @Composable
 private fun ImageViewer(paths: List<String>, start: Int, onDismiss: () -> Unit) {
     val c = C.colors
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = start.coerceIn(0, (paths.size - 1).coerceAtLeast(0)))
+    val pagerState = rememberPagerState(initialPage = start.coerceIn(0, (paths.size - 1).coerceAtLeast(0))) { paths.size }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            LazyRow(state = listState, modifier = Modifier.fillMaxSize()) {
-                items(paths) { path -> ViewerPage(path, onDismiss) }
-            }
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page -> ViewerPage(paths[page], onDismiss) }
             Box(
                 Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
                     .size(44.dp).clip(CircleShape).background(c.raised.copy(alpha = 0.7f))
@@ -369,7 +366,7 @@ private fun ImageViewer(paths: List<String>, start: Int, onDismiss: () -> Unit) 
                 contentAlignment = Alignment.Center,
             ) { Icon(AF.CloseFullscreen, null, tint = c.text) }
             if (paths.size > 1) {
-                val page = listState.firstVisibleItemIndex
+                val page = pagerState.currentPage
                 Box(
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)
                         .clip(CircleShape).background(c.raised.copy(alpha = 0.7f)).padding(horizontal = 10.dp, vertical = 4.dp),
